@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>VibeComposer</title>
+  <style>
+    :root { color-scheme: light; font-family: "Segoe UI", sans-serif; background: #f4f1ea; color: #1c1915; }
+    body { margin: 0; }
+    header { display: flex; justify-content: space-between; gap: 24px; padding: 28px 36px 8px; }
+    h1 { margin: 0; font-size: 28px; font-weight: 650; letter-spacing: -0.04em; }
+    p { margin: 6px 0 0; color: #5c564c; }
+    main { display: grid; grid-template-columns: 460px 1fr; gap: 28px; padding: 20px 36px 40px; }
+    .pad { display: grid; grid-template-columns: repeat(5, 76px); grid-template-areas: "knob home end pgup pgdn" "num slash star minus ." "k7 k8 k9 plus ." "k4 k5 k6 plus ." "k1 k2 k3 enter ." ". k0 del enter ."; gap: 8px; align-content: start; }
+    button.key { border: 1px solid #d9d2c5; background: #fffdf8; border-radius: 10px; min-height: 64px; text-align: left; padding: 8px; cursor: pointer; }
+    button.key b { display: block; font-size: 15px; line-height: 1.2; }
+    button.key span { color: #5c564c; font-size: 12px; line-height: 1.25; }
+    button.key.selected { box-shadow: inset 0 0 0 2px #1c1915; }
+    button.key.lit { border-color: rgba(28, 25, 21, 0.28); }
+    button.key.lit span { color: inherit; }
+    #now { margin: 0 0 8px; font-size: 20px; font-weight: 680; letter-spacing: -0.03em; color: #1c1915; }
+    #phase, #agents, #detail { color: #5c564c; }
+    .panel h2 { margin: 22px 0 0; padding-top: 14px; border-top: 1px solid #efeae1; font-size: 14px; font-weight: 650; color: #5c564c; }
+    #test-tools button { background: #efeae1; color: #1c1915; }
+    .knob { grid-area: knob; } .home { grid-area: home; } .end { grid-area: end; } .pgup { grid-area: pgup; } .pgdn { grid-area: pgdn; }
+    .num { grid-area: num; } .slash { grid-area: slash; } .star { grid-area: star; } .minus { grid-area: minus; }
+    .k7 { grid-area: k7; } .k8 { grid-area: k8; } .k9 { grid-area: k9; } .k4 { grid-area: k4; } .k5 { grid-area: k5; } .k6 { grid-area: k6; }
+    .k1 { grid-area: k1; } .k2 { grid-area: k2; } .k3 { grid-area: k3; } .k0 { grid-area: k0; } .del { grid-area: del; }
+    .plus { grid-area: plus; } .enter { grid-area: enter; }
+    .panel { background: #fffdf8; border: 1px solid #e4ddd0; border-radius: 16px; padding: 18px; }
+    label { display: block; margin: 12px 0 6px; font-size: 13px; }
+    select, input[type="text"] { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #d9d2c5; border-radius: 8px; background: white; }
+    .mods { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+    .mods label { display: flex; gap: 6px; margin: 0; align-items: center; }
+    .mods select { width: 120px; padding: 8px; border: 1px solid #d9d2c5; border-radius: 8px; }
+    .knob-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .knob-row button { border: 0; background: #1c1915; color: white; border-radius: 999px; padding: 6px 10px; cursor: pointer; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .row button, .ask button { border: 0; background: #1c1915; color: white; border-radius: 999px; padding: 8px 12px; cursor: pointer; }
+    .row button:disabled { background: #c9c2b6; cursor: default; }
+    .ask button.quiet { background: #efeae1; color: #1c1915; }
+    .hid-log { max-height: 160px; overflow: auto; margin: 8px 0 0; padding: 0; list-style: none; font: 12px Consolas, monospace; color: #433e36; }
+    .hid-log li { padding: 2px 0; border-bottom: 1px solid #efeae1; }
+    .status { width: 14px; height: 14px; border-radius: 50%; display: inline-block; vertical-align: -2px; margin-right: 6px; border: 1px solid #1c1915; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>VibeComposer</h1>
+      <p id="device">正在连接 Air100 V3</p>
+    </div>
+    <p><span id="status" class="status"></span><span id="mode">空闲</span></p>
+  </header>
+  <main>
+    <section id="pad" class="pad"></section>
+    <section class="panel">
+      <p id="now"></p>
+      <p id="phase"></p>
+      <p id="agents"></p>
+      <p id="detail"></p>
+      <div class="row" id="layer-actions"></div>
+      <div id="shortcut" class="mods">
+        <label><input id="mod-ctrl" type="checkbox"> Ctrl</label>
+        <label><input id="mod-shift" type="checkbox"> Shift</label>
+        <label><input id="mod-alt" type="checkbox"> Alt</label>
+        <label>键 <select id="chord-key"></select></label>
+      </div>
+      <div id="knob-edit" hidden>
+        <div class="knob-row">左转 <span id="knob-left"></span> <button type="button" data-knob="knob-left">保存左转</button></div>
+        <div class="knob-row">右转 <span id="knob-right"></span> <button type="button" data-knob="knob-right">保存右转</button></div>
+        <div class="knob-row">按下 <span id="knob-press"></span> <button type="button" data-knob="knob-press">保存按下</button></div>
+      </div>
+      <div class="row">
+        <button id="apply" disabled>保存这一颗</button>
+        <button id="restore">恢复备份</button>
+      </div>
+      <div class="ask">
+        <label>提问时只点亮对应的键，不写入快捷键</label>
+        <button data-q="" class="quiet">无</button>
+        <button data-q="yes-no" class="quiet">Yes / No</button>
+        <button data-q="skip-switch" class="quiet">Skip / Switch</button>
+        <button data-q="both" class="quiet">两组一起</button>
+      </div>
+      <label for="say">留在本机的短句</label>
+      <input id="say" maxlength="80">
+      <div class="row"><button id="keep">留下</button></div>
+      <p class="note" id="note"></p>
+      <h2>层切换测试</h2>
+      <p id="test-note"></p>
+      <p id="num-probe"></p>
+      <div class="row" id="test-tools">
+        <button id="probe" type="button">读取 Num</button>
+        <button id="tg6" type="button" disabled>写入 TG(6)</button>
+        <button id="entered" type="button" disabled>我已按 Fn+Num</button>
+        <button id="returned" type="button" disabled>我已按 Num 回到数字层</button>
+        <button id="cursor-test" type="button">Cursor 状态</button>
+      </div>
+      <ol class="hid-log" id="hid-log"></ol>
+    </section>
+  </main>
+  <script>
+    const labels = { knob: "旋钮", home: "Home", end: "End", pgup: "PgUp", pgdn: "PgDn", num: "Num", slash: "/", star: "*", minus: "-", plus: "+", enter: "Enter", del: "Del", 0: "0", 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9" };
+    const actionText = { mode: "模式菜单", "arm-model": "选用模型", cancel: "取消", edit: "编辑", chat: "Chat", agent: "Agent", "accept-diff": "接受改动", "add-to-chat": "选区进 Chat", palette: "命令面板", fast: "Fast", "cycle-model": "循环模型", "cycle-agent-mode": "Agent 模式", "cycle-thinking": "思考档", send: "发送", "accept-word": "逐词接受", delete: "删除", navigation: "跳转", layer: "切换层", knob: "旋钮" };
+    const spoken = { slash: "除号", star: "乘号", minus: "减号", plus: "加号", enter: "回车", del: "删除", knob: "旋钮" };
+    const area = { 7: "k7", 8: "k8", 9: "k9", 4: "k4", 5: "k5", 6: "k6", 1: "k1", 2: "k2", 3: "k3", 0: "k0" };
+    const modeText = { idle: "空闲", thinking: "思考", working: "工作", success: "完成", waiting: "等待", error: "出错" };
+    function ink(hex) {
+      const value = Number.parseInt(String(hex).slice(1), 16);
+      if (!Number.isFinite(value)) return "#1c1915";
+      const channel = (part) => {
+        const s = part / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      };
+      const light = 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255);
+      return light > 0.25 ? "#1c1915" : "#fffdf8";
+    }
+    let selected = "num";
+    let state = null;
+    const pad = document.querySelector("#pad");
+    async function post(pathname, body) {
+      if (!window.vibe) throw new Error("窗口还没连上。");
+      return window.vibe.call(pathname, body ?? {});
+    }
+    function render(next) {
+      state = next;
+      document.querySelector("#device").textContent = next.connected ? `Air100 V3 · ${next.firmware} · 层 ${next.activeLayer}` : (next.error || "没有连上接口 3");
+      document.querySelector("#mode").textContent = modeText[next.mode] || next.mode;
+      document.querySelector("#status").style.background = next.statusColor || "#ffffff";
+      document.querySelector("#now").textContent = next.summary || ["1", "2", "3", "6"].map((name) => (next.keys || []).find((item) => item.name === name)?.mark).filter(Boolean).join(" · ");
+      document.querySelector("#phase").textContent = phaseText(next);
+      document.querySelector("#agents").textContent = (next.agents || []).join(" · ");
+      const key = next.keys.find((item) => item.name === selected) || next.keys[0];
+      const sentence = key ? `${spoken[key.name] || labels[key.name] || key.name} · ${actionText[key.action] || key.action || "按键"} · ${key.name === "knob" ? "左转、右转、按下" : (key.chord || "自定义")}` : "";
+      document.querySelector("#detail").textContent = sentence;
+      pad.innerHTML = "";
+      for (const item of next.keys) {
+        const button = document.createElement("button");
+        button.className = `key ${area[item.name] || item.name}${item.name === selected ? " selected" : ""}${item.light ? " lit" : ""}`;
+        if (item.light) {
+          button.style.background = item.light;
+          button.style.color = ink(item.light);
+        }
+        const title = item.mark || labels[item.name] || item.name;
+        const shown = item.mark
+          ? (item.chord && item.chord !== "自定义" && item.chord !== "跟随下层" ? item.chord : (labels[item.name] || ""))
+          : (item.name === "knob" ? "旋钮" : (item.chord && item.chord !== "自定义" ? item.chord : (actionText[item.action] || item.action || "")));
+        button.innerHTML = `<b>${title}</b><span>${shown}</span>`;
+        button.onclick = () => { selected = item.name; render(state); };
+        pad.appendChild(button);
+      }
+      const knob = selected === "knob";
+      document.querySelector("#knob-edit").hidden = !knob;
+      document.querySelector("#apply").hidden = knob;
+      const select = document.querySelector("#chord-key");
+      const current = select.value;
+      select.innerHTML = "";
+      for (const item of next.chordKeys || []) {
+        const option = document.createElement("option");
+        option.value = item.label;
+        option.textContent = item.label;
+        select.appendChild(option);
+      }
+      if (current) select.value = current;
+      if (knob) {
+        document.querySelector("#knob-left").textContent = next.knobChords?.left || "自定义";
+        document.querySelector("#knob-right").textContent = next.knobChords?.right || "自定义";
+        document.querySelector("#knob-press").textContent = next.knobChords?.press || "自定义";
+      }
+      document.querySelector("#apply").disabled = !next.connected || !key || (key.name !== "knob" && key.index == null);
+      document.querySelector("#tg6").disabled = next.testPhase !== "ready";
+      document.querySelector("#entered").disabled = next.testPhase !== "await-fn-num" && next.testPhase !== "still-base";
+      document.querySelector("#returned").disabled = next.testPhase !== "await-num";
+      document.querySelector("#test-note").textContent = next.testNote || "";
+      const probe = next.numProbe;
+      document.querySelector("#num-probe").textContent = probe ? [4, 5, 6, 7].map((layer) => `层 ${layer} Num 0x${(probe[layer] ?? 0).toString(16)}`).join(" · ") : "尚未读取层 4 到层 7。";
+      const log = document.querySelector("#hid-log");
+      log.innerHTML = "";
+      for (const entry of next.hidLog || []) {
+        const item = document.createElement("li");
+        const out = (entry.out || []).map((byte) => byte.toString(16).padStart(2, "0")).join(" ");
+        const incoming = Array.isArray(entry.in) ? entry.in.map((byte) => typeof byte === "number" ? byte.toString(16).padStart(2, "0") : byte).join(" ") : "";
+        item.textContent = `${entry.command} @${entry.address} 出 ${out || "—"} 入 ${incoming || entry.error || "—"}`;
+        log.appendChild(item);
+      }
+      const actions = document.querySelector("#layer-actions");
+      actions.innerHTML = "";
+      if (next.phase === "await-enter") add(actions, "已进入 Code 层", () => post("/api/layers/confirm", { result: "entered" }));
+      if (next.phase === "await-return") add(actions, "已回到数字层", () => post("/api/layers/confirm", { result: "returned" }));
+      if (next.phase === "await-enter" || next.phase === "await-return") add(actions, "没能退回", () => post("/api/layers/confirm", { result: "stuck" }));
+    }
+    function add(parent, text, run) {
+      const button = document.createElement("button");
+      button.textContent = text;
+      button.onclick = async () => { try { render(await run()); document.querySelector("#note").textContent = ""; } catch (error) { document.querySelector("#note").textContent = error.message; } };
+      parent.appendChild(button);
+    }
+    function phaseText(next) {
+      if (!next.backupReady) return "还没有备份，应用和恢复都不可用。";
+      if (next.phase === "no-latch") return "Fn 层上没有可核对的锁存码。键位可以看，层切换还不能写。";
+      if (next.phase === "await-enter") return "锁存码已回读。请按 Fn+Num 进入 Code 层。";
+      if (next.phase === "await-return") return "请再按一次 Fn+Num，确认能回到数字层。";
+      if (next.phase === "stuck") return "没能退回数字层，写入已关闭。";
+      if (next.phase === "ready") return "可以改右侧已经对上的键。快捷键键码尚未从键表核对，这些键保持原码。";
+      return "等待键盘。";
+    }
+    document.querySelector("#apply").onclick = () => saveChord(selected);
+    for (const button of document.querySelectorAll("[data-knob]")) button.onclick = () => saveChord(button.dataset.knob);
+    async function saveChord(name) {
+      try {
+        render(await post("/api/shortcut", {
+          name,
+          ctrl: document.querySelector("#mod-ctrl").checked,
+          shift: document.querySelector("#mod-shift").checked,
+          alt: document.querySelector("#mod-alt").checked,
+          key: document.querySelector("#chord-key").value,
+        }));
+        document.querySelector("#note").textContent = "已记在本机，并写到 Code 层。";
+      } catch (error) {
+        document.querySelector("#note").textContent = error.message;
+      }
+    }
+    document.querySelector("#restore").onclick = async () => {
+      try { render(await post("/api/restore", {})); } catch (error) { document.querySelector("#note").textContent = error.message; }
+    };
+    document.querySelector("#keep").onclick = async () => {
+      try { await post("/api/say", { text: document.querySelector("#say").value }); document.querySelector("#note").textContent = "短句只留在本机。"; }
+      catch (error) { document.querySelector("#note").textContent = error.message; }
+    };
+    document.querySelector("#probe").onclick = () => runTest("/api/test/probe");
+    document.querySelector("#tg6").onclick = () => runTest("/api/test/tg6");
+    document.querySelector("#entered").onclick = () => runTest("/api/test/entered");
+    document.querySelector("#returned").onclick = () => runTest("/api/test/returned");
+    document.querySelector("#cursor-test").onclick = () => runTest("/api/test/cursor");
+    async function runTest(url) {
+      try { render(await post(url, {})); document.querySelector("#note").textContent = ""; }
+      catch (error) { document.querySelector("#note").textContent = error.message; }
+    }
+    async function refresh() { try { render(await post("/api/state")); } catch { /* 下次再取 */ } }
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

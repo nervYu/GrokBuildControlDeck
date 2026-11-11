@@ -1,0 +1,20 @@
+{
+  "writeAllowed": false,
+  "toggleVerified": false,
+  "geometryVerified": true,
+  "reason": "FN_NUM_TOGGLE_NOT_VERIFIED",
+  "host": "windows",
+  "readOnly": true,
+  "hidTransaction": "read-only-a1-a0",
+  "vendorId": 6645,
+  "productId": 4141,
+  "modelId": "air100-v3",
+  "productName": "Air100 V3",
+  "serialNumber": "NuPhy Keybord 0720",
+  "firmware": "1.0.6.6",
+  "interface": 3,
+  "geometry": [1, 8, 4, 6, 18, 130, 207, 207],
+  "columns": 18,
+  "indices": null,
+  "layerToggle": null
+}

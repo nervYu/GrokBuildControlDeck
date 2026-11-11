@@ -1,0 +1,16 @@
+{
+  "name": "ccon",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/ccon.test.mjs",
+    "probe": "node src/cli.mjs probe",
+    "start": "node src/cli.mjs serve"
+  },
+  "dependencies": {
+    "node-hid": "^3.4.0"
+  }
+}

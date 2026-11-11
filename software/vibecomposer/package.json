@@ -1,0 +1,21 @@
+{
+  "name": "vibecomposer",
+  "private": true,
+  "type": "module",
+  "main": "src/electron-main.mjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/vibecomposer.test.mjs",
+    "rebuild:hid": "electron-rebuild -f -w node-hid"
+  },
+  "dependencies": {
+    "node-hid": "^3.4.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.0.3",
+    "electron": "^35.7.5"
+  }
+}

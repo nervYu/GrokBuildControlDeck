@@ -1,0 +1,6 @@
+{
+  "repository": "https://github.com/bohu8264/NuPhyLab-next.git",
+  "commit": "4f8e12aba8542b95e1448f0d66d4d532d6b698f6",
+  "path": "software/NuPhyLab-next",
+  "note": "Vendored without edits to the Air75 or Kick75 write paths."
+}
