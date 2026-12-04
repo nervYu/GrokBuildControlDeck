@@ -1,0 +1,8 @@
+{
+  "name": "ccdeck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/contract.test.mjs test/bridge.test.mjs test/instance.test.mjs test/snapshot.test.mjs"
+  }
+}

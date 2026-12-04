@@ -1,0 +1,27 @@
+{
+  "host": "127.0.0.1",
+  "maxSessions": 5,
+  "statuses": ["idle", "thinking", "working", "complete", "error"],
+  "session": {
+    "id": "string",
+    "title": "string",
+    "model": "string",
+    "mode": "agent | ask | plan | debug | multitask | edit | empty",
+    "status": "idle | thinking | working | complete | error",
+    "updatedAt": "number"
+  },
+  "health": {
+    "ok": true,
+    "service": "ccdeck-bridge",
+    "port": "number",
+    "cursorPid": "number"
+  },
+  "state": {
+    "ok": true,
+    "sessions": [],
+    "currentId": "",
+    "seen": {},
+    "panel": "chat | terminal",
+    "chipMode": ""
+  }
+}

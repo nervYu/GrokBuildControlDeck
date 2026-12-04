@@ -1,0 +1,28 @@
+{
+  "Name": "Grok Build Deck",
+  "Description": "开始使用\n1. 在 Ulanzi Studio 里，把会话键、模式键、换窗口键和旋钮拖到 D200X 上。\n2. 复制下面这一句，贴到 Grok Build 的对话框里发送。Grok Build 会按这句话，从这个仓库把 MCP 服务装好，不用手写配置文件：\n请从 https://gitee.com/nervyu/controlDeck 安装并启用 Grok Build Deck。插件在仓库的 cursor-plugin 目录里，用它自带的 mcp.json 启动 ccdeck-bridge。不要另外再加一个 MCP，也不要自己填写端口。\n3. 打开要控制的 Grok Build 窗口。同时开着多个窗口时，按键跟随最前面的那一个，用「换窗口」切到下一个。\n\nHow to use\n1. In Ulanzi Studio, drag the session keys, the mode key, the window key, and the dials onto the D200X.\n2. Copy the sentence below into Grok Build's chat and send it. Grok Build installs the MCP service from this repository. You don't write a config file by hand:\nPlease install and enable Grok Build Deck from https://gitee.com/nervyu/controlDeck. The plugin is in the repository's cursor-plugin directory. Start ccdeck-bridge with the mcp.json that comes with it. Do not add another MCP, and do not fill in a port.\n3. Open the Grok Build window you want to control. When several windows are open, the keys follow the one in front. Press Switch Window to move to the next one.\n\n功能\n• 五个会话键：显示当前窗口最近的会话。思考、工作、完成和出错时，图标会跟着变。\n• 模式键：与窗口上的 Agent、Ask、Plan、Debug、Multitask 保持一致，按下后才切换。\n• 换窗口：开着多个窗口时显示当前是第几个，按下后切到下一个。\n• 接受、拒绝、新对话、语音、执行、终端：这些按键只把快捷键发给当前这一个 Grok Build 窗口。\n• 三个旋钮：分别用来切换对话、切换模型和滚动页面。\n\n快捷键目前只在 Windows 上发送。",
+  "Detail": "按键在 D200X 上。把说明里的那一句贴到 Grok Build 对话框，Grok Build 会从 https://gitee.com/nervyu/controlDeck 把 MCP 装好。",
+  "Actions": [
+    { "Name": "任务 1" },
+    { "Name": "任务 2" },
+    { "Name": "任务 3" },
+    { "Name": "任务 4" },
+    { "Name": "任务 5" },
+    { "Name": "接受" },
+    { "Name": "拒绝/停止" },
+    { "Name": "新对话" },
+    { "Name": "语音" },
+    { "Name": "执行" },
+    { "Name": "终端" },
+    { "Name": "命令面板" },
+    { "Name": "模式" },
+    { "Name": "撤销" },
+    { "Name": "保存" },
+    { "Name": "查找" },
+    { "Name": "切换注释" },
+    { "Name": "换窗口" },
+    { "Name": "对话旋钮" },
+    { "Name": "模型旋钮" },
+    { "Name": "滚动旋钮" }
+  ]
+}

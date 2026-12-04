@@ -1,0 +1,13 @@
+{
+  "name": "ccdeck-ulanzi",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "canvaskit-wasm": "^0.42.0",
+    "gifenc": "^1.0.3"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ccdeck-bridge": {
+      "command": "node",
+      "args": ["scripts/bridge.mjs"],
+      "cwd": "${CURSOR_PLUGIN_ROOT}"
+    }
+  }
+}
