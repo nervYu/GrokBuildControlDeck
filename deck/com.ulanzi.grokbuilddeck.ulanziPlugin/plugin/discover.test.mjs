@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nextInstance, switchedPid } from "./shared/instance.mjs";
-import { classifyLink, dialLayer, holdLink } from "./console.mjs";
+import { classifyLink, dialLayer, holdLink, installLabel, statusPhrase } from "./console.mjs";
 import { stepLane } from "./focus.mjs";
 
 test("连接状态能分开没开、没装、桥没起来和端口失败", () => {
@@ -16,6 +16,18 @@ test("连接状态能分开没开、没装、桥没起来和端口失败", () =>
   assert.equal(holdLink("unreachable", true), true);
   assert.equal(holdLink("no-cursor", true), false);
   assert.equal(holdLink("no-bridge", false), false);
+  assert.equal(statusPhrase("no-cursor", "zh_CN"), "Grok Build 未启动");
+  assert.equal(statusPhrase("no-plugin", "zh_CN"), "插件没开");
+  assert.equal(statusPhrase("no-bridge", "zh_CN"), "MCP 没开");
+  assert.equal(statusPhrase("unreachable", "zh_CN"), "端口没接上");
+  assert.equal(statusPhrase("ok", "zh_CN"), "已接上");
+  assert.equal(statusPhrase("", "zh_CN"), "未连接");
+  assert.equal(statusPhrase("no-cursor", "en"), "Cursor is not open");
+  assert.equal(statusPhrase("no-plugin", "en"), "Plugin is not on");
+  assert.equal(statusPhrase("no-bridge", "en"), "MCP is not on");
+  assert.equal(statusPhrase("unreachable", "en"), "Port did not answer");
+  assert.equal(installLabel("en"), "Open install page");
+  assert.equal(installLabel("zh_CN"), "打开安装页");
 });
 
 test("按住旋转切窗口，普通旋转只改车道", () => {

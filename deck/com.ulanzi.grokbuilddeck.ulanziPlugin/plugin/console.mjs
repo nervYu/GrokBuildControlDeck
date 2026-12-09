@@ -25,10 +25,10 @@ export function holdDirection(rotation) {
 }
 
 export const FAULTS = {
-  "no-cursor": { phrase: "软件没打开", lit: "./resources/fault-white.png", dim: "./resources/fault-white-dim.png" },
-  "no-plugin": { phrase: "插件没装上", lit: "./resources/fault-yellow.png", dim: "./resources/fault-yellow-dim.png" },
-  "no-bridge": { phrase: "桥接没起来", lit: "./resources/fault-orange.png", dim: "./resources/fault-orange-dim.png" },
-  unreachable: { phrase: "端口没接上", lit: "./resources/fault-red.png", dim: "./resources/fault-red-dim.png" },
+  "no-cursor": { phrase: "Grok Build 未启动", icon: "./resources/fault-app.gif" },
+  "no-plugin": { phrase: "插件没开", icon: "./resources/fault-plugin.gif" },
+  "no-bridge": { phrase: "MCP 没开", icon: "./resources/fault-bridge.gif" },
+  unreachable: { phrase: "端口没接上", icon: "./resources/fault-port.gif" },
 };
 
 export const LINK_TEXT = {
@@ -38,3 +38,20 @@ export const LINK_TEXT = {
   "no-bridge": FAULTS["no-bridge"].phrase,
   unreachable: FAULTS.unreachable.phrase,
 };
+
+const STATUS_EN = {
+  ok: "Connected",
+  "no-cursor": "Cursor is not open",
+  "no-plugin": "Plugin is not on",
+  "no-bridge": "MCP is not on",
+  unreachable: "Port did not answer",
+};
+
+export function statusPhrase(link, language) {
+  if (String(language || "").toLowerCase().startsWith("en")) return STATUS_EN[link] || "Not connected";
+  return LINK_TEXT[link] || "未连接";
+}
+
+export function installLabel(language) {
+  return String(language || "").toLowerCase().startsWith("en") ? "Open install page" : "打开安装页";
+}

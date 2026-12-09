@@ -1,6 +1,6 @@
 {
   "name": "ccdeck",
-  "displayName": "Cursor Deck",
+  "displayName": "Grok Build Deck",
   "version": "0.2.0",
   "description": "为每个 Cursor 窗口在本机提供最近会话的标题、模型和状态，画面显示在 Ulanzi Deck 上。",
   "author": {

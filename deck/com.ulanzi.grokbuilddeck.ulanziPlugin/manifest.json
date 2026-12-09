@@ -1,8 +1,8 @@
 {
   "Author": "Ccon",
   "Name": "Grok Build Deck",
-  "Description": "开始使用\n1. 在 Ulanzi Studio 里，把会话键、模式键、换窗口键和旋钮拖到 D200X 上。\n2. 复制下面这一句，贴到 Grok Build 的对话框里发送。Grok Build 会按这句话，从这个仓库把 MCP 服务装好，不用手写配置文件：\n请从 https://gitee.com/nervyu/controlDeck 安装并启用 Grok Build Deck。插件在仓库的 cursor-plugin 目录里，用它自带的 mcp.json 启动 ccdeck-bridge。不要另外再加一个 MCP，也不要自己填写端口。\n3. 打开要控制的 Grok Build 窗口。同时开着多个窗口时，按键跟随最前面的那一个，用「换窗口」切到下一个。\n\nHow to use\n1. In Ulanzi Studio, drag the session keys, the mode key, the window key, and the dials onto the D200X.\n2. Copy the sentence below into Grok Build's chat and send it. Grok Build installs the MCP service from this repository. You don't write a config file by hand:\nPlease install and enable Grok Build Deck from https://gitee.com/nervyu/controlDeck. The plugin is in the repository's cursor-plugin directory. Start ccdeck-bridge with the mcp.json that comes with it. Do not add another MCP, and do not fill in a port.\n3. Open the Grok Build window you want to control. When several windows are open, the keys follow the one in front. Press Switch Window to move to the next one.\n\n功能\n• 五个会话键：显示当前窗口最近的会话。思考、工作、完成和出错时，图标会跟着变。\n• 模式键：与窗口上的 Agent、Ask、Plan、Debug、Multitask 保持一致，按下后才切换。\n• 换窗口：开着多个窗口时显示当前是第几个，按下后切到下一个。\n• 接受、拒绝、新对话、语音、执行、终端：这些按键只把快捷键发给当前这一个 Grok Build 窗口。\n• 三个旋钮：分别用来切换对话、切换模型和滚动页面。\n\n快捷键目前只在 Windows 上发送。",
-  "Detail": "按键在 D200X 上。把说明里的那一句贴到 Grok Build 对话框，Grok Build 会从 https://gitee.com/nervyu/controlDeck 把 MCP 装好。",
+  "Description": "How to use\n1. In Ulanzi Studio, drag the session keys, the mode key, the window key, and the dials onto the D200X.\n2. Copy the sentence below into Grok Build's chat and send it. Grok Build opens the matching release on Git and installs the plugin from the instructions on that page:\nOpen the release/0.2.0 branch of https://gitee.com/nervyu/controlDeck, read the instructions on that branch, and install and enable Grok Build Deck as they say.\n3. Open the Grok Build window you want to control. When several windows are open, the keys follow the one in front. Press Switch Window to move to the next one.\n\nFeatures\n• Five session keys show the latest chats in the current window. The icon changes while thinking, working, finished, or failed.\n• The mode key stays with Agent, Ask, Plan, Debug, and Multitask, and switches only when pressed.\n• Switch Window shows which window is current, and moves to the next one when pressed.\n• Accept, Reject, New chat, Voice, Build, and Terminal send shortcuts only to this Grok Build window.\n• Three dials switch chats, switch the model, and scroll the page.\n\nShortcuts are sent on Windows only.",
+  "Detail": "The keys are on the D200X. Paste the sentence from the description into Grok Build. Grok Build installs from release/0.2.0.",
   "Icon": "resources/plugin.png",
   "Category": "Grok Build Deck",
   "CategoryIcon": "resources/category.png",
@@ -12,7 +12,7 @@
   "CodePath": "plugin/app.js",
   "Actions": [
     {
-      "Name": "任务 1",
+      "Name": "Task 1",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.task1",
       "States": [
@@ -26,10 +26,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "任务 2",
+      "Name": "Task 2",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.task2",
       "States": [
@@ -43,10 +44,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "任务 3",
+      "Name": "Task 3",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.task3",
       "States": [
@@ -60,10 +62,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "任务 4",
+      "Name": "Task 4",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.task4",
       "States": [
@@ -77,10 +80,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "任务 5",
+      "Name": "Task 5",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.task5",
       "States": [
@@ -94,10 +98,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "接受",
+      "Name": "Accept",
       "Icon": "resources/list/accept.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.accept",
       "States": [
@@ -111,10 +116,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "拒绝/停止",
+      "Name": "Reject / Stop",
       "Icon": "resources/list/reject.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.reject",
       "States": [
@@ -128,10 +134,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "新对话",
+      "Name": "New chat",
       "Icon": "resources/list/new.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.newchat",
       "States": [
@@ -145,10 +152,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "语音",
+      "Name": "Voice",
       "Icon": "resources/list/voice.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.voice",
       "States": [
@@ -162,10 +170,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "执行",
+      "Name": "Build",
       "Icon": "resources/list/build.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.build",
       "States": [
@@ -179,10 +188,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "终端",
+      "Name": "Terminal",
       "Icon": "resources/list/terminal.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.terminal",
       "States": [
@@ -196,10 +206,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "命令面板",
+      "Name": "Command palette",
       "Icon": "resources/list/palette.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.palette",
       "States": [
@@ -213,10 +224,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "模式",
+      "Name": "Mode",
       "Icon": "resources/list/mode.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.mode",
       "States": [
@@ -230,10 +242,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "撤销",
+      "Name": "Undo",
       "Icon": "resources/list/undo.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.undo",
       "States": [
@@ -247,10 +260,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "保存",
+      "Name": "Save",
       "Icon": "resources/list/save.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.save",
       "States": [
@@ -264,10 +278,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "查找",
+      "Name": "Find",
       "Icon": "resources/list/find.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.find",
       "States": [
@@ -281,10 +296,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "切换注释",
+      "Name": "Toggle comment",
       "Icon": "resources/list/comment.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.comment",
       "States": [
@@ -298,10 +314,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "换窗口",
+      "Name": "Switch window",
       "Icon": "resources/list/windows.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.switchwin",
       "States": [
@@ -315,10 +332,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "当前工程",
+      "Name": "Current project",
       "Icon": "resources/list/windows.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.project",
       "States": [
@@ -332,10 +350,11 @@
       ],
       "Devices": [
         "D200X"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "对话旋钮",
+      "Name": "Chat dial",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.chatdial",
       "States": [
@@ -346,10 +365,11 @@
       ],
       "Controllers": [
         "Encoder"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "模型旋钮",
+      "Name": "Model dial",
       "Icon": "resources/list/model.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.modeldial",
       "States": [
@@ -360,10 +380,11 @@
       ],
       "Controllers": [
         "Encoder"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
-      "Name": "滚动旋钮",
+      "Name": "Scroll dial",
       "Icon": "resources/list/idle.png",
       "UUID": "com.ulanzi.ulanzistudio.ccdeck.scrolldial",
       "States": [
@@ -374,11 +395,14 @@
       ],
       "Controllers": [
         "Encoder"
-      ]
+      ],
+      "PropertyInspectorPath": "property-inspector/inspector.html"
     }
   ],
   "ApplicationsToMonitor": {
-    "windows": ["Cursor.exe"]
+    "windows": [
+      "Cursor.exe"
+    ]
   },
   "OS": [
     {

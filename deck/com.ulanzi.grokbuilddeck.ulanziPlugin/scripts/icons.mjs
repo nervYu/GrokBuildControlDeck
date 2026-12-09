@@ -4,9 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
-import gifenc from "gifenc";
+import { GIF_DELAY_MS, KEY_GIF, writeBudgetGif } from "./gif-budget.mjs";
 
-const { GIFEncoder, applyPalette, quantize } = gifenc;
 const require = createRequire(import.meta.url);
 const CanvasKitInit = require("canvaskit-wasm/full");
 
@@ -67,10 +66,10 @@ const pressNames = new Set([
 ]);
 
 const motions = [
-  ["reasoning.json", "thinking", 3, 70, true],
-  ["code-generate.json", "working", 3, 70, true],
-  ["check.json", "complete", 3, 90, false],
-  ["cross.json", "error", 2, 80, false],
+  ["reasoning.json", "thinking", 3, true],
+  ["code-generate.json", "working", 3, true],
+  ["check.json", "complete", 3, false],
+  ["cross.json", "error", 2, false],
 ];
 
 const crcTable = new Uint32Array(256);
@@ -123,17 +122,17 @@ function renderSvg(svg, width) {
   }).render();
 }
 
-function blit(dest, src, sw, sh, dx, dy) {
+function blit(dest, src, sw, sh, dx, dy, board = canvas) {
   for (let y = 0; y < sh; y += 1) {
     const yy = y + dy;
-    if (yy < 0 || yy >= canvas) continue;
+    if (yy < 0 || yy >= board) continue;
     for (let x = 0; x < sw; x += 1) {
       const xx = x + dx;
-      if (xx < 0 || xx >= canvas) continue;
+      if (xx < 0 || xx >= board) continue;
       const si = (y * sw + x) * 4;
       const alpha = src[si + 3] / 255;
       if (alpha === 0) continue;
-      const di = (yy * canvas + xx) * 4;
+      const di = (yy * board + xx) * 4;
       const keep = 1 - alpha;
       dest[di] = src[si] * alpha + dest[di] * keep;
       dest[di + 1] = src[si + 1] * alpha + dest[di + 1] * keep;
@@ -161,9 +160,9 @@ function inkBox(pixels, width, height) {
   return { minX, minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
-function placeIcon(pixels, width, height) {
-  const frame = new Uint8Array(canvas * canvas * 4);
-  blit(frame, pixels, width, height, Math.round((canvas - width) / 2), Math.round((canvas - height) / 2));
+function placeIcon(pixels, width, height, board = canvas) {
+  const frame = new Uint8Array(board * board * 4);
+  blit(frame, pixels, width, height, Math.round((board - width) / 2), Math.round((board - height) / 2), board);
   return frame;
 }
 
@@ -194,65 +193,28 @@ function fitOnto(pixels, width, height, size, target) {
   return frame;
 }
 
-function gifFrame(pixels) {
-  const flat = new Uint8Array(pixels.length);
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (pixels[i + 3] < 128) {
-      flat[i] = 255;
-      flat[i + 1] = 0;
-      flat[i + 2] = 255;
-    } else {
-      flat[i] = pixels[i];
-      flat[i + 1] = pixels[i + 1];
-      flat[i + 2] = pixels[i + 2];
-    }
-    flat[i + 3] = 255;
-  }
-  const palette = quantize(flat, 32);
-  const index = applyPalette(flat, palette);
-  const transparentIndex = palette.findIndex((color) => color[0] > 250 && color[1] < 8 && color[2] > 250);
-  if (transparentIndex < 0) throw new Error("画面没有透明色");
-  return { index, palette, transparentIndex };
-}
-
-function writeGif(name, frames, delay) {
-  const gif = GIFEncoder();
-  for (const frame of frames) {
-    const encoded = gifFrame(frame);
-    gif.writeFrame(encoded.index, canvas, canvas, {
-      palette: encoded.palette,
-      delay,
-      transparent: true,
-      transparentIndex: encoded.transparentIndex,
-      dispose: 2,
-    });
-  }
-  gif.finish();
-  writeFileSync(join(out, `${name}.gif`), gif.bytes());
-}
-
 const ck = await CanvasKitInit();
 
-function lottieFrames(file, step) {
+function lottieFrames(file, step, board = canvas, glyph = iconSize) {
   const anim = ck.MakeAnimation(readFileSync(join(lottieDir, file), "utf8"));
   const count = Math.round(anim.duration() * anim.fps());
   const frames = [];
-  const surface = ck.MakeSurface(iconSize, iconSize);
+  const surface = ck.MakeSurface(glyph, glyph);
   for (let frame = 0; frame < count; frame += step) {
     const canvasNode = surface.getCanvas();
     canvasNode.clear(ck.TRANSPARENT);
     anim.seekFrame(frame);
-    anim.render(canvasNode, ck.LTRBRect(0, 0, iconSize, iconSize));
+    anim.render(canvasNode, ck.LTRBRect(0, 0, glyph, glyph));
     const image = surface.makeImageSnapshot();
     const pixels = image.readPixels(0, 0, {
-      width: iconSize,
-      height: iconSize,
+      width: glyph,
+      height: glyph,
       colorType: ck.ColorType.RGBA_8888,
       alphaType: ck.AlphaType.Unpremul,
       colorSpace: ck.ColorSpace.SRGB,
     });
     image.delete();
-    frames.push(placeIcon(pixels, iconSize, iconSize));
+    frames.push(placeIcon(pixels, glyph, glyph, board));
   }
   surface.delete();
   anim.delete();
@@ -310,9 +272,11 @@ const project = renderSvg(
 );
 writeFileSync(join(out, "project.png"), png(288, 144, project.pixels));
 
-for (const [file, name, step, delay, animate] of motions) {
+for (const [file, name, step, animate] of motions) {
   const frames = lottieFrames(file, step);
   writeFileSync(join(out, `${name}.png`), png(canvas, canvas, frames.at(-1)));
-  if (animate) writeGif(name, frames, delay);
+  if (!animate) continue;
+  const glyph = Math.round((iconSize * KEY_GIF) / canvas);
+  writeBudgetGif(join(out, `${name}.gif`), lottieFrames(file, step, KEY_GIF, glyph), KEY_GIF, KEY_GIF, GIF_DELAY_MS);
 }
 

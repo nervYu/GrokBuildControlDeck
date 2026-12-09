@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Grok Build Deck</title>
+  <style>
+    html, body { margin: 0; background: #1e1f22; color: #d4d4d8; font: 13px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif; }
+    .row { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #f5a524; flex: none; }
+    .dot.ok { background: #3ddc84; }
+    button { margin: 4px 14px 12px; padding: 0; border: 0; background: transparent; color: #8ab4ff; font: inherit; text-decoration: underline; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="row"><span id="dot" class="dot"></span><span id="phrase">未连接</span></div>
+  <button id="open" type="button">打开安装页</button>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const port = params.get("port") || "3906";
+    const address = params.get("address") || "127.0.0.1";
+    const uuid = params.get("uuid") || "";
+    const actionid = params.get("actionid") || "";
+    const key = params.get("key") || "";
+    const language = params.get("language") || "";
+    const english = language.toLowerCase().startsWith("en");
+    const phrase = document.getElementById("phrase");
+    const dot = document.getElementById("dot");
+    const open = document.getElementById("open");
+    const local = english
+      ? { "": "Not connected", ok: "Connected", "no-cursor": "Cursor is not open", "no-plugin": "Plugin is not on", "no-bridge": "MCP is not on", unreachable: "Port did not answer", open: "Open install page" }
+      : { "": "未连接", ok: "已接上", "no-cursor": "Grok Build 未启动", "no-plugin": "插件没开", "no-bridge": "MCP 没开", unreachable: "端口没接上", open: "打开安装页" };
+
+    function show(link, text, label) {
+      phrase.textContent = language ? (local[link] || local[""]) : (text || local[link] || local[""]);
+      dot.className = link === "ok" ? "dot ok" : "dot";
+      if (!language && label) open.textContent = label;
+    }
+
+    show("", "", local.open);
+    open.addEventListener("click", () => send("sendToPlugin", { payload: { open: "install" } }));
+
+    const socket = new WebSocket("ws://" + address + ":" + port);
+    function send(cmd, extra) {
+      if (socket.readyState !== WebSocket.OPEN) return;
+      socket.send(JSON.stringify(Object.assign({ cmd, uuid, key, actionid }, extra)));
+    }
+    socket.addEventListener("open", () => {
+      send("connected", { code: 0 });
+      send("sendToPlugin", { payload: { ask: "status" } });
+    });
+    socket.addEventListener("message", (event) => {
+      let data;
+      try { data = JSON.parse(event.data); } catch { return; }
+      if (!data || (typeof data.code !== "undefined" && data.cmdType !== "REQUEST")) return;
+      if (data.cmd === "add" || data.cmd === "setactive") send("sendToPlugin", { payload: { ask: "status" } });
+      if (data.cmd !== "sendToPropertyInspector" || !data.payload) return;
+      show(data.payload.link || "", data.payload.phrase, data.payload.openLabel);
+    });
+  </script>
+</body>
+</html>

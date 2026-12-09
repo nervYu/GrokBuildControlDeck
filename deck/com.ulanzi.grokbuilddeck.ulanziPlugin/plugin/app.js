@@ -7,7 +7,7 @@ import UlanziApi from "./plugin-common-node/index.js";
 import { activateCursor, activateWindow, focusWorkArea, foregroundWindow, listCursorWindows, listProcesses, netstat } from "./win.mjs";
 import { adoptWindows, describeWindows, mergeBridgeView, sameWindows } from "./windows.mjs";
 import { moveKeys, stepLane } from "./focus.mjs";
-import { FAULTS, classifyLink, dialLayer, holdDirection, holdLink } from "./console.mjs";
+import { FAULTS, classifyLink, dialLayer, holdDirection, holdLink, installLabel, statusPhrase } from "./console.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sharedDir = [
@@ -55,8 +55,6 @@ const MODE_ICON = {
   debug: "./resources/mode-debug.png",
   multitask: "./resources/mode-multitask.png",
 };
-
-const BOTTOM_KEYS = new Set(["accept", "reject", "build", "mode", "newchat"]);
 
 const ACTION_FACE = {
   accept: "./resources/accept.png",
@@ -205,12 +203,28 @@ function notify(text) {
   $UD.toast(text);
 }
 
+const INSTALL_URL = "https://gitee.com/nervyu/controlDeck";
+const inspectors = new Set();
+
+function pushStatus(context) {
+  $UD.sendToPropertyInspector({
+    link,
+    phrase: statusPhrase(link, $UD.language),
+    openLabel: installLabel($UD.language),
+  }, context);
+}
+
+function pushStatusAll() {
+  for (const context of inspectors) pushStatus(context);
+}
+
 function setLink(next) {
   if (next === link) return;
   link = next;
   const fault = FAULTS[next];
   if (fault) notify(fault.phrase);
   $UD.logMessage(`ccdeck ${next} port=${port} pid=${cursorPid}`, next === "ok" ? "info" : "warn");
+  pushStatusAll();
 }
 
 function closeLive() {
@@ -385,7 +399,7 @@ function refuse(message) {
     notify(fault.phrase);
     if ((link === "no-bridge" || link === "no-plugin") && !helpShown) {
       helpShown = true;
-      openOnFocus("help.html", 480, 420, false);
+      openOnFocus("help.html", 480, 420);
     }
     return;
   }
@@ -588,7 +602,6 @@ function projectIcon() {
   }
 }
 
-let faultBright = true;
 let knownWindows = null;
 let countUntil = 0;
 let countShown = 0;
@@ -617,12 +630,15 @@ function countFace(count) {
   return ACTION_FACE.switchwin;
 }
 
-function paintDial(context, name) {
+function paintFault(context) {
   const fault = FAULTS[link];
-  if (fault) {
-    paintKey(context, "./resources/offline.png", fault.phrase, false);
-    return;
-  }
+  if (!fault) return false;
+  paintKey(context, fault.icon, fault.phrase, true);
+  return true;
+}
+
+function paintDial(context, name) {
+  if (paintFault(context)) return;
   if (name === "chatdial") {
     paintKey(context, "./resources/idle.png", clip(currentSession()?.title || ""), false);
     return;
@@ -635,18 +651,13 @@ function paintDial(context, name) {
 }
 
 function paint() {
-  const fault = FAULTS[link] || null;
+  if (FAULTS[link]) {
+    for (const [context] of contextsRemembered) paintFault(context);
+    return;
+  }
   for (const [context, id] of contextsRemembered) {
     const name = actionName(id);
     const lane = laneNumber(id);
-    if (fault && lane) {
-      paintKey(context, faultBright ? fault.lit : fault.dim, fault.phrase[lane - 1] || "", false);
-      continue;
-    }
-    if (fault && BOTTOM_KEYS.has(name)) {
-      paintKey(context, "./resources/offline.png", "", false);
-      continue;
-    }
     if (lane) {
       paintSession(context, laneSession(lane));
       continue;
@@ -661,17 +672,14 @@ function paint() {
         paintKey(context, countFace(countShown), numbered ? "" : String(countShown), false);
         continue;
       }
-      if (fault) {
-        paintKey(context, "./resources/offline.png", "", false);
-        continue;
-      }
+      if (paintFault(context)) continue;
       const number = switchNumber();
       const face = number ? `./resources/windows-${number}.png` : ACTION_FACE.switchwin;
       paintKey(context, face, "", false);
       continue;
     }
     if (name === "project") {
-      paintKey(context, link === "ok" ? projectIcon() : "./resources/project.png", fault ? fault.phrase : "", false);
+      if (!paintFault(context)) paintKey(context, link === "ok" ? projectIcon() : "./resources/project.png", "", false);
       continue;
     }
     if (name === "mode") {
@@ -755,6 +763,14 @@ async function turn(message, direction) {
 }
 
 $UD.connect(PLUGIN);
+$UD.onSendToPlugin((message) => {
+  if (message?.context) inspectors.add(message.context);
+  if (message?.payload?.open === "install") {
+    $UD.openUrl(INSTALL_URL);
+    return;
+  }
+  if (message?.context) pushStatus(message.context);
+});
 $UD.onAdd(remember);
 $UD.onSetActive(remember);
 $UD.onRun(onPress);
@@ -879,14 +895,4 @@ setInterval(() => {
 setInterval(() => {
   void watchWindows();
 }, 1000);
-setInterval(() => {
-  if (!FAULTS[link]) return;
-  faultBright = true;
-  paint();
-  setTimeout(() => {
-    if (!FAULTS[link]) return;
-    faultBright = false;
-    paint();
-  }, 180);
-}, 700);
 void discover();
