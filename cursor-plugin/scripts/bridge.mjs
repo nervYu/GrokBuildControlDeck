@@ -50,7 +50,7 @@ function handleMcp(message) {
       result: {
         protocolVersion: message.params?.protocolVersion ?? "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: SERVICE, version: "0.2.0" },
+        serverInfo: { name: SERVICE, version: "0.2.1" },
       },
     });
     return;
