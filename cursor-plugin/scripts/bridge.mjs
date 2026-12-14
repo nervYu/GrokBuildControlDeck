@@ -5,10 +5,10 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyEvent, chipFromLabel, HOST, normalizeChip, stepMode } from "../shared/contract.mjs";
-import { cursorDistance, cursorRoot, instanceHome, nextCursorMiss, SERVICE } from "../shared/instance.mjs";
+import { cursorDistance, cursorRoot, instanceHome, isCcdeckBridgeCommand, nextCursorMiss, SERVICE } from "../shared/instance.mjs";
 import { applyKey, folderFromTitle, viewOf, visibleSessions } from "../shared/snapshot.mjs";
 import { attachLive } from "./live.mjs";
-import { listCursorWindows, listProcesses } from "./win.mjs";
+import { disposeWorker, listCursorWindows, listProcesses } from "./win.mjs";
 
 let sessions = [];
 let currentId = "";
@@ -24,7 +24,9 @@ let live = null;
 let heartbeatTimer = null;
 let scanTimer = null;
 let windowTimer = null;
+let chipIdleTimer = null;
 let indexedPids = new Set();
+let lastByPidHeartbeat = 0;
 let readingWindows = false;
 let activeFolder = "";
 let windowList = [];
@@ -50,7 +52,7 @@ function handleMcp(message) {
       result: {
         protocolVersion: message.params?.protocolVersion ?? "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: SERVICE, version: "0.2.1" },
+        serverInfo: { name: SERVICE, version: "0.2.2" },
       },
     });
     return;
@@ -118,7 +120,7 @@ function readBody(req) {
 }
 
 function rememberWindows(listed) {
-  if (!listed) return;
+  if (!listed) return false;
   const next = listed
     .map((item) => ({
       hwnd: String(item.hwnd || ""),
@@ -128,7 +130,8 @@ function rememberWindows(listed) {
       active: Boolean(item.foreground),
     }))
     .filter((item) => item.hwnd && item.folder);
-  if (!next.length) return;
+  if (!next.length) return false;
+  const prevFolder = activeFolder;
   const focused = next.find((item) => item.active);
   if (focused) activeFolder = focused.folder;
   else if (!next.some((item) => item.folder === activeFolder)) activeFolder = next[0].folder;
@@ -149,15 +152,25 @@ function rememberWindows(listed) {
     ordered.push(item);
     fresh.delete(item.hwnd);
   }
+  const changed =
+    prevFolder !== activeFolder ||
+    ordered.length !== windowList.length ||
+    ordered.some(
+      (item, idx) =>
+        item.hwnd !== windowList[idx]?.hwnd ||
+        item.folder !== windowList[idx]?.folder ||
+        item.active !== windowList[idx]?.active,
+    );
   windowList = ordered;
+  return changed;
 }
 
-async function refreshWindows() {
+async function refreshWindows(forcePublish = false) {
   if (readingWindows) return;
   readingWindows = true;
   try {
-    rememberWindows(await listCursorWindows());
-    publish();
+    const changed = rememberWindows(await listCursorWindows());
+    if (changed || forcePublish) publish();
   } finally {
     readingWindows = false;
   }
@@ -216,6 +229,7 @@ function onRequest(req, res) {
         return;
       }
       if (req.method === "GET" && url.pathname === "/state") {
+        if (url.searchParams.get("fresh") === "1") await refreshWindows(false);
         send(res, 200, currentSnapshot());
         return;
       }
@@ -226,6 +240,7 @@ function onRequest(req, res) {
           const mode = normalizeChip(event.composer_mode);
           if (mode) chipMode = mode;
         }
+        if (event.model && !chipModel) chipModel = String(event.model);
         publish();
         send(res, 200, { ok: true });
         return;
@@ -267,11 +282,41 @@ function readOwned(path) {
   }
 }
 
+function isPidAlive(pid) {
+  const id = Number(pid);
+  if (!Number.isInteger(id) || id <= 0) return false;
+  try {
+    process.kill(id, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
 function writeHeartbeat() {
   if (!cursorPid || !port) return;
-  const instancesDir = join(instanceHome(), "instances");
+  if (process.env.CCDECK_SKIP_WALK !== "1" && !isPidAlive(cursorPid)) {
+    cursorMisses += 1;
+    if (cursorMisses >= 2) {
+      shutdown();
+      return;
+    }
+  } else {
+    cursorMisses = 0;
+  }
+  const home = instanceHome();
+  const instancesDir = join(home, "instances");
   mkdirSync(instancesDir, { recursive: true });
-  writeFileSync(join(instancesDir, `${cursorPid}.json`), JSON.stringify(record()));
+  const body = JSON.stringify(record());
+  writeFileSync(join(instancesDir, `${cursorPid}.json`), body);
+  // Refresh by-pid heartbeat so hook.mjs sees fresh records without needing frequent process-tree walks
+  const now = Date.now();
+  if (indexedPids.size && now - lastByPidHeartbeat >= 2000) {
+    const byPidDir = join(home, "by-pid");
+    mkdirSync(byPidDir, { recursive: true });
+    for (const pid of indexedPids) writeFileSync(join(byPidDir, `${pid}.json`), body);
+    lastByPidHeartbeat = now;
+  }
 }
 
 function writeIndexes(pids) {
@@ -279,8 +324,11 @@ function writeIndexes(pids) {
   const home = instanceHome();
   const byPidDir = join(home, "by-pid");
   mkdirSync(byPidDir, { recursive: true });
-  writeHeartbeat();
   const body = JSON.stringify(record());
+  const instancesDir = join(home, "instances");
+  mkdirSync(instancesDir, { recursive: true });
+  writeFileSync(join(instancesDir, `${cursorPid}.json`), body);
+
   const next = new Set([Number(cursorPid), process.pid, ...pids.map(Number)].filter((pid) => pid > 0));
   if (process.env.CCDECK_SKIP_WALK !== "1" && process.ppid > 0) next.add(process.ppid);
   for (const part of String(process.env.CCDECK_INDEX_PIDS || "").split(",")) {
@@ -300,6 +348,7 @@ function writeIndexes(pids) {
     }
   }
   indexedPids = next;
+  lastByPidHeartbeat = Date.now();
 }
 
 function clearIndexes() {
@@ -324,12 +373,15 @@ function clearIndexes() {
   }
 }
 
+let firstIndexDone = false;
+
 async function indexTree() {
   if (process.env.CCDECK_SKIP_WALK === "1") {
     writeIndexes([]);
     return;
   }
-  const processes = await listProcesses();
+  // Only ask for node.exe CommandLine on first scan (for sibling bridge dedup) to avoid repeated WMI calls
+  const processes = await listProcesses({ includeNodeCmd: !firstIndexDone });
   cursorMisses = nextCursorMiss(cursorMisses, processes, cursorPid);
   if (cursorMisses >= 2) {
     shutdown();
@@ -337,15 +389,18 @@ async function indexTree() {
   }
   if (cursorMisses) return;
   const mine = cursorDistance(process.pid, processes);
-  const closer = processes.some((item) => {
-    if (Number(item.pid) === process.pid) return false;
-    if (!String(item.command || "").includes("bridge.mjs")) return false;
-    if (cursorRoot(item.pid, processes) !== cursorPid) return false;
-    return cursorDistance(item.pid, processes) < mine;
-  });
-  if (closer) {
-    shutdown();
-    return;
+  if (!firstIndexDone) {
+    const closer = processes.some((item) => {
+      if (Number(item.pid) === process.pid) return false;
+      if (!isCcdeckBridgeCommand(item.command)) return false;
+      if (cursorRoot(item.pid, processes) !== cursorPid) return false;
+      return cursorDistance(item.pid, processes) < mine;
+    });
+    if (closer) {
+      shutdown();
+      return;
+    }
+    firstIndexDone = true;
   }
   owned = mine < Infinity;
   const descendants = processes
@@ -358,7 +413,7 @@ async function resolveCursorPid() {
   const fromEnv = Number(process.env.CCDECK_CURSOR_PID || 0);
   if (fromEnv > 0) return fromEnv;
   if (process.env.CCDECK_SKIP_WALK === "1") return 0;
-  const processes = await listProcesses();
+  const processes = await listProcesses({ includeNodeCmd: false });
   return cursorRoot(process.pid, processes);
 }
 
@@ -366,11 +421,22 @@ let chipChild = null;
 let closing = false;
 const powershellExe = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
+function clearChipIdleTimer() {
+  if (!chipIdleTimer) return;
+  clearTimeout(chipIdleTimer);
+  chipIdleTimer = null;
+}
+
 function stopChipWatch() {
+  clearChipIdleTimer();
   const child = chipChild;
   chipChild = null;
   if (!child || child.killed) return;
-  child.kill();
+  try {
+    child.kill();
+  } catch {
+    /* ignore */
+  }
 }
 
 function applyChipLine(line) {
@@ -392,18 +458,34 @@ function applyChipLine(line) {
 }
 
 function startChipWatch() {
-  if (closing || chipChild || process.env.CCDECK_SKIP_CHIP === "1" || !cursorPid) return;
+  if (
+    closing ||
+    chipChild ||
+    process.platform !== "win32" ||
+    process.env.CCDECK_SKIP_CHIP === "1" ||
+    !cursorPid ||
+    !live?.clientCount()
+  ) {
+    return;
+  }
   const script = join(dirname(fileURLToPath(import.meta.url)), "modechip.ps1");
-  const child = spawn(powershellExe, [
-    "-NoProfile",
-    "-NonInteractive",
-    "-ExecutionPolicy", "Bypass",
-    "-File", script,
-    "-CursorPid", String(cursorPid),
-  ], {
-    stdio: ["ignore", "pipe", "ignore"],
-    windowsHide: true,
-  });
+  const child = spawn(
+    powershellExe,
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      script,
+      "-CursorPid",
+      String(cursorPid),
+    ],
+    {
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    },
+  );
   chipChild = child;
   let pending = "";
   child.stdout.setEncoding("utf8");
@@ -415,21 +497,52 @@ function startChipWatch() {
   });
   child.on("exit", () => {
     if (chipChild === child) chipChild = null;
-    if (!closing) setTimeout(startChipWatch, 2000);
+    if (!closing && live?.clientCount()) setTimeout(startChipWatch, 4000);
+  });
+  child.on("error", () => {
+    if (chipChild === child) chipChild = null;
   });
 }
 
+function handleClientsChange(count) {
+  if (count > 0) {
+    clearChipIdleTimer();
+    if (!windowTimer) {
+      windowTimer = setInterval(() => {
+        void refreshWindows();
+      }, 2000);
+    }
+    void refreshWindows();
+    startChipWatch();
+    return;
+  }
+  if (windowTimer) {
+    clearInterval(windowTimer);
+    windowTimer = null;
+  }
+  clearChipIdleTimer();
+  chipIdleTimer = setTimeout(() => {
+    chipIdleTimer = null;
+    if (!live?.clientCount()) stopChipWatch();
+  }, 10_000);
+  chipIdleTimer.unref?.();
+}
+
 function shutdown() {
+  if (closing) return;
   closing = true;
   stopChipWatch();
+  disposeWorker();
   clearInterval(heartbeatTimer);
   clearInterval(scanTimer);
-  clearInterval(windowTimer);
+  if (windowTimer) clearInterval(windowTimer);
   clearIndexes();
   server?.close();
   process.exit(0);
 }
 
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
 process.stdin.on("end", () => {
   if (process.env.CCDECK_KEEP === "1") return;
   shutdown();
@@ -439,18 +552,18 @@ cursorPid = await resolveCursorPid();
 if (!cursorPid) log("ccdeck bridge 没有找到 Cursor 父进程");
 server = await listen();
 port = server.address().port;
-live = attachLive(server, currentSnapshot, (command) => {
-  applyCommand(command);
-});
+live = attachLive(
+  server,
+  currentSnapshot,
+  (command) => {
+    applyCommand(command);
+  },
+  handleClientsChange,
+);
 writeHeartbeat();
-heartbeatTimer = setInterval(writeHeartbeat, 1000);
-windowTimer = setInterval(() => {
-  void refreshWindows();
-}, 1000);
+heartbeatTimer = setInterval(writeHeartbeat, 1500);
 scanTimer = setInterval(() => {
   void indexTree();
-}, 2000);
-void refreshWindows();
+}, 15_000);
 void indexTree();
-startChipWatch();
 log(`ccdeck bridge ${HOST}:${port}`);

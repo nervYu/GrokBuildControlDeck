@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const STALE_MS = 5000;
@@ -6,11 +7,48 @@ export const SERVICE = "ccdeck-bridge";
 
 export function instanceHome(env = process.env) {
   if (env.CCDECK_INSTANCE_DIR) return env.CCDECK_INSTANCE_DIR;
-  return join(env.LOCALAPPDATA || env.TEMP || ".", "ccdeck");
+  return join(env.LOCALAPPDATA || env.TEMP || tmpdir() || ".", "ccdeck");
 }
 
 export function isCursorName(name) {
   return /^cursor(\.exe)?$/i.test(String(name || ""));
+}
+
+const FOREIGN_HOSTS = /^(antigravity|language_server.*)(\.exe)?$/i;
+
+export function isForeignHostName(name) {
+  return FOREIGN_HOSTS.test(String(name || ""));
+}
+
+export function isCcdeckBridgeCommand(command) {
+  const text = String(command || "").toLowerCase();
+  if (!text.includes("bridge.mjs")) return false;
+  if (text.includes("antigradeck") || text.includes("antigravity")) return false;
+  return true;
+}
+
+export function hasForeignHostAncestor(pid, processes) {
+  const byPid = new Map((processes || []).map((item) => [Number(item.pid), item]));
+  let current = byPid.get(Number(pid));
+  const seen = new Set();
+  while (current && !seen.has(Number(current.pid))) {
+    seen.add(Number(current.pid));
+    if (isForeignHostName(current.name)) return true;
+    const parent = Number(current.ppid);
+    current = parent > 0 ? byPid.get(parent) : undefined;
+  }
+  return false;
+}
+
+export function cursorAbsent(processes, cursorPid) {
+  const list = Array.isArray(processes) ? processes : [];
+  if (!list.length || !Number(cursorPid)) return false;
+  return !list.some((item) => Number(item.pid) === Number(cursorPid));
+}
+
+export function nextCursorMiss(misses, processes, cursorPid) {
+  if (!cursorAbsent(processes, cursorPid)) return 0;
+  return Number(misses) + 1;
 }
 
 const SHELLS = /^(powershell|pwsh|cmd|windowsterminal)(\.exe)?$/i;
@@ -133,7 +171,8 @@ export function portForParent({ ppid, cursorPid, files = [], now, staleMs = STAL
 export function bridgesFromScan({ processes = [], listeners = [], healthByPort = new Map() }) {
   const found = [];
   for (const proc of processes) {
-    if (!String(proc.command || "").includes("bridge.mjs")) continue;
+    if (!isCcdeckBridgeCommand(proc.command)) continue;
+    if (hasForeignHostAncestor(proc.pid, processes)) continue;
     const root = cursorRoot(proc.pid, processes);
     const ports = listeners.filter((item) => Number(item.pid) === Number(proc.pid)).map((item) => Number(item.port));
     for (const port of ports) {
@@ -178,13 +217,25 @@ function readJson(path) {
   }
 }
 
-export function readRecords(home) {
+export function readInstanceRecords(home) {
   const records = [];
   for (const name of safeNames(join(home, "instances"))) {
     if (!name.endsWith(".json")) continue;
     const record = readJson(join(home, "instances", name));
     if (record) records.push(record);
   }
+  return records;
+}
+
+export function readPidRecord(home, pid) {
+  const id = Number(pid);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const record = readJson(join(home, "by-pid", `${id}.json`));
+  return record ? { ...record, indexedPid: id } : null;
+}
+
+export function readRecords(home) {
+  const records = readInstanceRecords(home);
   for (const name of safeNames(join(home, "by-pid"))) {
     if (!name.endsWith(".json")) continue;
     const record = readJson(join(home, "by-pid", name));

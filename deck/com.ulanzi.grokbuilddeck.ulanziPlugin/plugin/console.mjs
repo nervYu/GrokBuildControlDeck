@@ -24,11 +24,29 @@ export function holdDirection(rotation) {
   return "";
 }
 
+export function isActiveEvent(message) {
+  return message?.active !== false;
+}
+
+export function shouldStayActive(activeCount, inspectorCount = 0) {
+  return Number(activeCount) > 0 || Number(inspectorCount) > 0;
+}
+
+export function buildStateItem({ uuid, key, actionid }, icon, text, gif = false) {
+  const textData = text || "";
+  const showtext = Boolean(textData);
+  if (gif) {
+    return { uuid, key, actionid, type: 4, gifpath: icon, textData, showtext };
+  }
+  return { uuid, key, actionid, type: 2, path: icon, textData, showtext };
+}
+
+// Static PNG fault icons prevent 12+ simultaneous looping GIF decoders from freezing Ulanzi Studio
 export const FAULTS = {
-  "no-cursor": { phrase: "Grok Build 未启动", icon: "./resources/fault-app.gif" },
-  "no-plugin": { phrase: "插件没开", icon: "./resources/fault-plugin.gif" },
-  "no-bridge": { phrase: "MCP 没开", icon: "./resources/fault-bridge.gif" },
-  unreachable: { phrase: "端口没接上", icon: "./resources/fault-port.gif" },
+  "no-cursor": { phrase: "Grok Build 未启动", icon: "./resources/fault-app.png", gif: false },
+  "no-plugin": { phrase: "插件没开", icon: "./resources/fault-plugin.png", gif: false },
+  "no-bridge": { phrase: "MCP 没开", icon: "./resources/fault-bridge.png", gif: false },
+  unreachable: { phrase: "端口没接上", icon: "./resources/fault-port.png", gif: false },
 };
 
 export const LINK_TEXT = {

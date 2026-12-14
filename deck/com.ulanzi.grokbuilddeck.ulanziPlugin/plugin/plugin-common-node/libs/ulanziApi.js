@@ -5,6 +5,8 @@ import { promises as fs } from "fs";
 import { Events, SocketErrors } from "./constants.js";
 import Utils from "./utils.js";
 
+const DEBUG_SDK = process.env.CCDECK_DEBUG_SDK === "1";
+
 export default class UlanziApi extends EventEmitter {
   constructor() {
     super();
@@ -77,15 +79,14 @@ export default class UlanziApi extends EventEmitter {
     };
 
     this.websocket.onmessage = (evt) => {
-      Utils.log("[ULANZIDECK] MAIN WEBSOCKET MESSGE ");
-
       const data = evt?.data ? JSON.parse(evt.data) : null;
-
-      Utils.log(
-        `[ULANZIDECK] MAIN WEBSOCKET MESSGE DATA: ${
-          this.uuid
-        }, ${JSON.stringify(data)}`
-      );
+      if (DEBUG_SDK) {
+        Utils.log(
+          `[ULANZIDECK] MAIN WEBSOCKET MESSGE DATA: ${
+            this.uuid
+          }, ${JSON.stringify(data)}`
+        );
+      }
 
       //没有数据或者有data.code属性,且cmdType不等于REQUEST，则返回
       if (
@@ -93,8 +94,6 @@ export default class UlanziApi extends EventEmitter {
         (typeof data.code !== "undefined" && data.cmdType !== "REQUEST")
       )
         return;
-
-      Utils.log("[ULANZIDECK] MAIN WEBSOCKET MESSGE IN");
 
       //没有key时，保存key
       if (!this.key && data.uuid == this.uuid && data.key) {
@@ -181,23 +180,18 @@ export default class UlanziApi extends EventEmitter {
    * @param {object} params
    */
   send(cmd, params) {
-    console.warn(`[ULANZIDECK] send:  ${JSON.stringify({
-          cmd,
-          uuid: this.uuid,
-          key: this.key,
-          actionid: this.actionid,
-          ...params,
-        })}`);
+    const payload = JSON.stringify({
+      cmd,
+      uuid: this.uuid,
+      key: this.key,
+      actionid: this.actionid,
+      ...params,
+    });
+    if (DEBUG_SDK) {
+      console.warn(`[ULANZIDECK] send:  ${payload}`);
+    }
     this.websocket && this.websocket.readyState === WebSocket.OPEN &&
-      this.websocket.send(
-        JSON.stringify({
-          cmd,
-          uuid: this.uuid,
-          key: this.key,
-          actionid: this.actionid,
-          ...params,
-        })
-      );
+      this.websocket.send(payload);
   }
 
   /**
@@ -525,6 +519,19 @@ export default class UlanziApi extends EventEmitter {
             showtext: text ? true : false,
           },
         ],
+      },
+    });
+  }
+
+  /**
+   * 批量更新多个按键图标（单次 WebSocket 消息下发，减少宿主机渲染与队列压力）
+   * @param {Array<object>} statelist
+   */
+  setStateBatch(statelist) {
+    if (!Array.isArray(statelist) || !statelist.length) return;
+    this.send(Events.STATE, {
+      param: {
+        statelist,
       },
     });
   }

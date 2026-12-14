@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
+  bridgesFromScan,
   cursorDistance,
   cursorRoot,
   chooseBridge,
+  hasForeignHostAncestor,
+  isCcdeckBridgeCommand,
   nextCursorMiss,
   holdSessions,
   nextInstance,
   portForParent,
+  readInstanceRecords,
+  readPidRecord,
   rememberNames,
   selectInstance,
   switchedPid,
@@ -118,4 +126,53 @@ test("一次扫丢不退出，连续两次才退出", () => {
   assert.equal(once >= 2, false);
   const twice = nextCursorMiss(once, elsewhere, 10);
   assert.equal(twice >= 2, true);
+});
+
+test("扫描桥进程时严格隔离 Antigra Deck，避免跨插件互探", () => {
+  assert.equal(isCcdeckBridgeCommand("node scripts/bridge.mjs"), true);
+  assert.equal(isCcdeckBridgeCommand("node C:\\Users\\u\\.cursor\\plugins\\local\\ccdeck\\scripts\\bridge.mjs"), true);
+  assert.equal(isCcdeckBridgeCommand("node C:\\Users\\u\\.gemini\\config\\plugins\\antigra-deck\\antigradeck\\bridge.mjs"), false);
+  assert.equal(isCcdeckBridgeCommand("node D:\\antigravity-plugin\\scripts\\bridge.mjs"), false);
+
+  const mixed = [
+    { pid: 10, ppid: 1, name: "Cursor.exe", command: "" },
+    { pid: 11, ppid: 10, name: "node.exe", command: "node scripts/bridge.mjs" },
+    { pid: 50, ppid: 1, name: "Antigravity.exe", command: "" },
+    { pid: 51, ppid: 50, name: "node.exe", command: "node scripts/bridge.mjs" },
+  ];
+  assert.equal(hasForeignHostAncestor(11, mixed), false);
+  assert.equal(hasForeignHostAncestor(51, mixed), true);
+
+  const found = bridgesFromScan({
+    processes: mixed,
+    listeners: [
+      { pid: 11, port: 41001 },
+      { pid: 51, port: 42002 },
+    ],
+    healthByPort: new Map([
+      [41001, { service: "ccdeck-bridge", cursorPid: 10 }],
+      [42002, { service: "ccdeck-bridge", cursorPid: 50 }],
+    ]),
+  });
+  assert.equal(found.length, 1);
+  assert.equal(found[0].port, 41001);
+});
+
+test("readInstanceRecords 与 readPidRecord 按需精确读取，不扫全量 by-pid", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ccdeck-inst-"));
+  try {
+    mkdirSync(join(dir, "instances"), { recursive: true });
+    mkdirSync(join(dir, "by-pid"), { recursive: true });
+    writeFileSync(join(dir, "instances", "10.json"), JSON.stringify({ cursorPid: 10, port: 5001, heartbeat: 100 }));
+    writeFileSync(join(dir, "by-pid", "99.json"), JSON.stringify({ cursorPid: 10, port: 5001, heartbeat: 100 }));
+    const roots = readInstanceRecords(dir);
+    assert.equal(roots.length, 1);
+    assert.equal(roots[0].port, 5001);
+    const hit = readPidRecord(dir, 99);
+    assert.equal(hit.indexedPid, 99);
+    assert.equal(hit.port, 5001);
+    assert.equal(readPidRecord(dir, 12345), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -1,15 +1,16 @@
 {
   "Author": "Ccon",
   "Name": "Grok Build Deck",
-  "Description": "How to use\n1. In Ulanzi Studio, drag the session keys, the mode key, the window key, and the dials onto the D200X.\n2. Copy the sentence below into Grok Build's chat and send it. Grok Build opens the matching release on Git and installs the plugin from the instructions on that page:\nOpen the release/0.2.1 branch of https://gitee.com/nervyu/controlDeck, read the instructions on that branch, and install and enable Grok Build Deck as they say.\n3. Open the Grok Build window you want to control. When several windows are open, the keys follow the one in front. Press Switch Window to move to the next one.\n\nFeatures\n• Five session keys show the latest chats in the current window. The icon changes while thinking, working, finished, or failed.\n• The mode key stays with Agent, Ask, Plan, Debug, and Multitask, and switches only when pressed.\n• Switch Window shows which window is current, and moves to the next one when pressed.\n• Accept, Reject, New chat, Voice, Build, and Terminal send shortcuts only to this Grok Build window.\n• Three dials switch chats, switch the model, and scroll the page.\n\nShortcuts are sent on Windows only.",
-  "Detail": "The keys are on the D200X. Paste the sentence from the description into Grok Build. Grok Build installs from release/0.2.1.",
+  "Description": "How to use\n1. In Ulanzi Studio, drag the session keys, the mode key, the model key, the window key, and (on D200X) the dials onto your D200X or D200H.\n2. Copy the sentence below into Grok Build's chat and send it. Grok Build opens the matching release on Git and installs the plugin from the instructions on that page:\nOpen the release/0.2.2 branch of https://gitee.com/nervyu/controlDeck, read the instructions on that branch, and install and enable Grok Build Deck as they say.\n3. Open the Grok Build window you want to control. When several windows are open, the keys follow the one in front. Press Switch Window to move to the next one.\n\nFeatures\n• Compatible with Ulanzi D200X and D200H (dials are available on D200X; D200H can use the Switch Model key).\n• Five session keys show the latest chats in the current window. The icon changes while thinking, working, finished, or failed.\n• The mode key stays with Agent, Ask, Plan, Debug, and Multitask, and switches only when pressed.\n• Switch Window shows which window is current, and moves to the next one when pressed.\n• Accept, Reject, New chat, Voice, Build, Terminal, and Switch Model send shortcuts only to this Grok Build window.\n• Three dials on D200X switch chats, switch the model, and scroll the page.\n\nShortcuts are sent on Windows only.",
+  "Detail": "Supports Ulanzi D200X and D200H. Paste the sentence from the description into Grok Build to install from release/0.2.2.",
   "Icon": "resources/plugin.png",
   "Category": "Grok Build Deck",
   "CategoryIcon": "resources/category.png",
-  "Version": "0.2.1",
+  "Version": "0.2.2",
   "UUID": "com.ulanzi.ulanzistudio.ccdeck",
   "Type": "JavaScript",
   "CodePath": "plugin/app.js",
+  "SupportedInMultiActions": false,
   "Actions": [
     {
       "Name": "Task 1",
@@ -23,9 +24,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -42,9 +40,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -59,9 +54,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -78,9 +70,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -95,9 +84,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -114,9 +100,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -131,9 +114,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -150,9 +130,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -167,9 +144,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -186,9 +160,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -203,9 +174,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -222,9 +190,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -240,8 +205,20 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
+      "PropertyInspectorPath": "property-inspector/inspector.html"
+    },
+    {
+      "Name": "Switch model",
+      "Icon": "resources/list/model.png",
+      "UUID": "com.ulanzi.ulanzistudio.ccdeck.model",
+      "States": [
+        {
+          "Name": "Default",
+          "Image": "resources/model.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -258,9 +235,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -275,9 +249,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -294,9 +265,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -311,9 +279,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -330,9 +295,6 @@
       "Controllers": [
         "Keypad"
       ],
-      "Devices": [
-        "D200X"
-      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -347,9 +309,6 @@
       ],
       "Controllers": [
         "Keypad"
-      ],
-      "Devices": [
-        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -366,6 +325,9 @@
       "Controllers": [
         "Encoder"
       ],
+      "Devices": [
+        "D200X"
+      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
     {
@@ -380,6 +342,9 @@
       ],
       "Controllers": [
         "Encoder"
+      ],
+      "Devices": [
+        "D200X"
       ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     },
@@ -396,6 +361,9 @@
       "Controllers": [
         "Encoder"
       ],
+      "Devices": [
+        "D200X"
+      ],
       "PropertyInspectorPath": "property-inspector/inspector.html"
     }
   ],
@@ -411,7 +379,10 @@
     },
     {
       "Platform": "mac",
-      "MinimumVersion": "10.11"
+      "MinimumVersion": "10.15"
     }
-  ]
+  ],
+  "Software": {
+    "MinVersion": "2.1.4"
+  }
 }

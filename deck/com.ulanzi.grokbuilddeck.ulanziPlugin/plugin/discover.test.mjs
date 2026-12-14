@@ -1,8 +1,25 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { nextInstance, switchedPid } from "./shared/instance.mjs";
-import { classifyLink, dialLayer, holdLink, installLabel, statusPhrase } from "./console.mjs";
+import {
+  FAULTS,
+  buildStateItem,
+  classifyLink,
+  dialLayer,
+  holdLink,
+  installLabel,
+  isActiveEvent,
+  shouldStayActive,
+  statusPhrase,
+} from "./console.mjs";
 import { stepLane } from "./focus.mjs";
+import { packPlugin, verifyZip } from "../scripts/pack-ulanzi.mjs";
+
+const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("连接状态能分开没开、没装、桥没起来和端口失败", () => {
   assert.equal(classifyLink({ cursorRunning: false, selected: null, healthOk: false, pluginInstalled: true }), "no-cursor");
@@ -42,4 +59,54 @@ test("按住旋转切窗口，普通旋转只改车道", () => {
   assert.equal(switchedPid(10, next, false), 10);
   assert.equal(stepLane(2, "right"), 3);
   assert.equal(dialLayer("scrolldial", "left"), "scroll");
+});
+
+test("故障态全部使用静态 PNG，杜绝 12 路 GIF 并发卡死 Ulanzi Studio", () => {
+  for (const [key, fault] of Object.entries(FAULTS)) {
+    assert.equal(fault.gif, false, `${key} 不应启用 GIF`);
+    assert.ok(fault.icon.endsWith(".png"), `${key} 应使用静态 PNG: ${fault.icon}`);
+  }
+  const pngItem = buildStateItem({ uuid: "u", key: "0_0", actionid: "a" }, "./resources/fault-app.png", "Grok Build 未启动", false);
+  assert.equal(pngItem.type, 2);
+  assert.equal(pngItem.path, "./resources/fault-app.png");
+  assert.equal(pngItem.showtext, true);
+  const gifItem = buildStateItem({ uuid: "u", key: "0_0", actionid: "a" }, "./resources/thinking.gif", "思考", true);
+  assert.equal(gifItem.type, 4);
+  assert.equal(gifItem.gifpath, "./resources/thinking.gif");
+});
+
+test("切页 active=false 进入休眠，不与 Antigra Deck 争抢资源", () => {
+  assert.equal(isActiveEvent({ active: true }), true);
+  assert.equal(isActiveEvent({}), true);
+  assert.equal(isActiveEvent({ active: false }), false);
+  assert.equal(shouldStayActive(0, 0), false);
+  assert.equal(shouldStayActive(1, 0), true);
+  assert.equal(shouldStayActive(0, 1), true);
+});
+
+test("manifest 兼容 D200X 与 D200H，且跨平台打包产物通过结构自检", () => {
+  const manifest = JSON.parse(readFileSync(join(pluginRoot, "manifest.json"), "utf8"));
+  const en = JSON.parse(readFileSync(join(pluginRoot, "en.json"), "utf8"));
+  const zh = JSON.parse(readFileSync(join(pluginRoot, "zh_CN.json"), "utf8"));
+  assert.equal(manifest.UUID, "com.ulanzi.ulanzistudio.ccdeck");
+  assert.equal(en.Actions.length, manifest.Actions.length);
+  assert.equal(zh.Actions.length, manifest.Actions.length);
+  assert.ok(manifest.Actions.some((a) => a.UUID === "com.ulanzi.ulanzistudio.ccdeck.model"));
+  for (const action of manifest.Actions) {
+    if (action.Controllers.includes("Keypad")) {
+      assert.equal(action.Devices, undefined, `Keypad Action 不应硬编码仅限单机型: ${action.UUID}`);
+    }
+  }
+
+  const tmp = mkdtempSync(join(tmpdir(), "ccdeck-pack-"));
+  try {
+    const out = join(tmp, "com.ulanzi.grokbuilddeck.ulanziPlugin.zip");
+    const report = packPlugin(out, pluginRoot);
+    assert.ok(report.fileCount > 20);
+    assert.ok(report.sizeBytes < 1024 * 1024);
+    const verified = verifyZip(out);
+    assert.equal(verified.version, manifest.Version);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

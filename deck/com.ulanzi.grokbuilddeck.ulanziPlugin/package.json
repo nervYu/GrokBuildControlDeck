@@ -2,6 +2,11 @@
   "name": "ccdeck-ulanzi",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node --test plugin/discover.test.mjs plugin/focus.test.mjs plugin/windows.test.mjs",
+    "pack": "node scripts/pack-ulanzi.mjs",
+    "verify:pack": "node scripts/pack-ulanzi.mjs --verify"
+  },
   "dependencies": {
     "ws": "^8.18.3"
   },

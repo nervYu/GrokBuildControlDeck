@@ -69,8 +69,12 @@ export function takeTexts(socket, chunk) {
   return texts;
 }
 
-export function attachLive(server, snapshot, onCommand) {
+export function attachLive(server, snapshot, onCommand, onClientsChange) {
   const clients = new Set();
+
+  function notifyCount() {
+    onClientsChange?.(clients.size);
+  }
 
   function send(socket, body) {
     if (socket.destroyed) return;
@@ -94,6 +98,7 @@ export function attachLive(server, snapshot, onCommand) {
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${acceptKey(key)}\r\n\r\n`,
     );
     clients.add(socket);
+    notifyCount();
     send(socket, snapshot());
     socket.on("data", (chunk) => {
       for (const text of takeTexts(socket, chunk)) {
@@ -104,7 +109,10 @@ export function attachLive(server, snapshot, onCommand) {
         }
       }
     });
-    const drop = () => clients.delete(socket);
+    const drop = () => {
+      if (!clients.delete(socket)) return;
+      notifyCount();
+    };
     socket.on("close", drop);
     socket.on("end", drop);
     socket.on("error", drop);
@@ -113,6 +121,9 @@ export function attachLive(server, snapshot, onCommand) {
   return {
     publish(body) {
       for (const socket of clients) send(socket, body);
+    },
+    clientCount() {
+      return clients.size;
     },
   };
 }

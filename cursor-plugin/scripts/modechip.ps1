@@ -23,6 +23,7 @@ $script:chipEl = $null
 $script:modelEl = $null
 $script:watchHwnd = [IntPtr]::Zero
 $script:nextScan = [datetime]::MinValue
+$MAX_UIA_NODES = 1200
 
 function Get-ForegroundHwnd {
   $hwnd = [CcdeckFg]::GetForegroundWindow()
@@ -70,7 +71,9 @@ function Find-Chip($hwnd) {
   $stack = New-Object System.Collections.ArrayList
   $child = $walker.GetFirstChild($win)
   if ($child) { [void]$stack.Add($child) }
-  while ($stack.Count -gt 0) {
+  $visited = 0
+  while ($stack.Count -gt 0 -and $visited -lt $MAX_UIA_NODES) {
+    $visited += 1
     $node = $stack[$stack.Count - 1]
     $stack.RemoveAt($stack.Count - 1)
     $next = $walker.GetNextSibling($node)
@@ -129,7 +132,7 @@ while ($true) {
           $script:chipEl = $null
           $script:modelEl = $null
           $script:watchHwnd = $hwnd
-          $script:nextScan = [datetime]::UtcNow.AddSeconds(5)
+          $script:nextScan = [datetime]::UtcNow.AddSeconds(10)
         }
       }
       if ($found) {
@@ -145,7 +148,7 @@ while ($true) {
     $script:chipEl = $null
     $script:modelEl = $null
     $script:watchHwnd = [IntPtr]::Zero
-    $script:nextScan = [datetime]::UtcNow.AddSeconds(5)
+    $script:nextScan = [datetime]::UtcNow.AddSeconds(10)
   }
-  Start-Sleep -Milliseconds 1000
+  Start-Sleep -Milliseconds 2000
 }
