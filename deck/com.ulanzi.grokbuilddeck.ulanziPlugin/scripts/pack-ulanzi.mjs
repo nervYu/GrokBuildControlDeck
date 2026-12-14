@@ -6,7 +6,14 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 const here = dirname(fileURLToPath(import.meta.url));
 export const PLUGIN_ROOT = resolve(here, "..");
 export const PLUGIN_FOLDER = "com.ulanzi.grokbuilddeck.ulanziPlugin";
-export const DEFAULT_OUTPUT = resolve(PLUGIN_ROOT, "..", "..", `${PLUGIN_FOLDER}.zip`);
+export const REPO_ROOT = resolve(PLUGIN_ROOT, "..", "..");
+export const DEFAULT_OUTPUT = resolve(REPO_ROOT, `${PLUGIN_FOLDER}.zip`);
+
+export function defaultOutputForTarget(target = "all") {
+  if (target === "win") return resolve(REPO_ROOT, `${PLUGIN_FOLDER}-win.zip`);
+  if (target === "mac") return resolve(REPO_ROOT, `${PLUGIN_FOLDER}-mac.zip`);
+  return DEFAULT_OUTPUT;
+}
 
 const IGNORED_NAMES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
 
@@ -47,7 +54,7 @@ function walkFiles(dir, predicate, out = []) {
   return out;
 }
 
-export function collectRuntimeFiles(pluginRoot = PLUGIN_ROOT) {
+export function collectRuntimeFiles(pluginRoot = PLUGIN_ROOT, target = "all") {
   const files = [];
   const rootWhitelist = ["manifest.json", "en.json", "zh_CN.json", "help.html", "NOTICE.md", "package.json"];
   for (const name of rootWhitelist) {
@@ -60,7 +67,11 @@ export function collectRuntimeFiles(pluginRoot = PLUGIN_ROOT) {
   walkFiles(join(pluginRoot, "property-inspector"), () => true, files);
   walkFiles(
     join(pluginRoot, "plugin"),
-    (rel, name) => !name.endsWith(".test.mjs") && !name.endsWith(".spec.mjs"),
+    (rel, name) => {
+      if (name.endsWith(".test.mjs") || name.endsWith(".spec.mjs")) return false;
+      if (target === "mac" && name.endsWith(".ps1")) return false;
+      return true;
+    },
     files,
   );
   walkFiles(
@@ -72,7 +83,6 @@ export function collectRuntimeFiles(pluginRoot = PLUGIN_ROOT) {
     },
     files,
   );
-  // Production dependency only (exclude @resvg/resvg-js, canvaskit-wasm, gifenc devDependencies)
   const wsDir = join(pluginRoot, "node_modules", "ws");
   if (!existsSync(wsDir)) throw new Error("缺少生产依赖 node_modules/ws，请先执行 npm ci --omit=dev 或 npm install");
   walkFiles(wsDir, () => true, files);
@@ -82,6 +92,21 @@ export function collectRuntimeFiles(pluginRoot = PLUGIN_ROOT) {
   return [...unique.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([rel, full]) => ({ rel, full }));
+}
+
+function renderManifestForTarget(rawBuffer, target) {
+  if (target === "all") return rawBuffer;
+  const manifest = JSON.parse(rawBuffer.toString("utf8"));
+  if (target === "win") {
+    manifest.OS = [{ Platform: "windows", MinimumVersion: "10" }];
+    manifest.ApplicationsToMonitor = { windows: ["Cursor.exe"] };
+  } else if (target === "mac") {
+    manifest.OS = [{ Platform: "mac", MinimumVersion: "10.15" }];
+    manifest.ApplicationsToMonitor = { mac: ["com.todesktop.230313mzl4w4u92"] };
+  } else {
+    throw new Error(`不支持的打包目标: ${target}`);
+  }
+  return Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`, "utf8");
 }
 
 function dosTimeDate(date = new Date("2026-01-01T00:00:00Z")) {
@@ -126,7 +151,7 @@ export function buildZipBuffer(entries) {
 
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE((3 << 8) | 20, 4); // Unix + ZIP 2.0
+    central.writeUInt16LE((3 << 8) | 20, 4);
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(UTF8_FLAG, 8);
     central.writeUInt16LE(method, 10);
@@ -199,7 +224,7 @@ export function readZipEntries(buffer) {
   return entries;
 }
 
-export function verifyZip(zipPath) {
+export function verifyZip(zipPath, { target = "all" } = {}) {
   const buf = readFileSync(zipPath);
   const entries = readZipEntries(buf);
   const prefix = `${PLUGIN_FOLDER}/`;
@@ -224,6 +249,9 @@ export function verifyZip(zipPath) {
       if (/^resources\/project-[0-9a-f]+\.png$/i.test(rel)) {
         throw new Error(`ZIP 不应包含运行时临时图: ${rel}`);
       }
+      if (target === "mac" && rel.endsWith(".ps1")) {
+        throw new Error(`macOS 包不应包含 PowerShell 脚本: ${rel}`);
+      }
       files.set(rel, entry.data);
     }
   }
@@ -244,11 +272,18 @@ export function verifyZip(zipPath) {
     throw new Error("en.json / zh_CN.json 的 Actions 数量与 manifest.json 不一致");
   }
 
+  const platforms = (manifest.OS || []).map((item) => item.Platform);
+  if (target === "win" && (platforms.length !== 1 || platforms[0] !== "windows")) {
+    throw new Error(`win 包 OS 声明异常: ${JSON.stringify(platforms)}`);
+  }
+  if (target === "mac" && (platforms.length !== 1 || platforms[0] !== "mac")) {
+    throw new Error(`mac 包 OS 声明异常: ${JSON.stringify(platforms)}`);
+  }
+
   const mustExist = [
     manifest.CodePath,
     manifest.Icon,
     manifest.CategoryIcon,
-    "plugin/helper.ps1",
     "resources/fault-app.png",
     "resources/fault-plugin.png",
     "resources/fault-bridge.png",
@@ -257,6 +292,8 @@ export function verifyZip(zipPath) {
     "resources/working.gif",
     "node_modules/ws/package.json",
   ];
+  if (target !== "mac") mustExist.push("plugin/helper.ps1");
+
   for (const action of manifest.Actions) {
     if (!action.UUID.startsWith(`${manifest.UUID}.`)) throw new Error(`Action UUID 前缀错误: ${action.UUID}`);
     mustExist.push(action.Icon, action.PropertyInspectorPath);
@@ -277,16 +314,19 @@ export function verifyZip(zipPath) {
 
   return {
     zipPath,
+    target,
     fileCount: files.size,
     totalEntries: entries.length,
     sizeBytes,
     version: manifest.Version,
     actionCount: manifest.Actions.length,
+    platforms,
   };
 }
 
-export function packPlugin(outputPath = DEFAULT_OUTPUT, pluginRoot = PLUGIN_ROOT) {
-  const runtimeFiles = collectRuntimeFiles(pluginRoot);
+export function packPlugin(outputPath, pluginRoot = PLUGIN_ROOT, { target = "all" } = {}) {
+  const dest = outputPath || defaultOutputForTarget(target);
+  const runtimeFiles = collectRuntimeFiles(pluginRoot, target);
   const dirs = new Set([`${PLUGIN_FOLDER}/`]);
   for (const file of runtimeFiles) {
     const parts = file.rel.split("/");
@@ -296,24 +336,30 @@ export function packPlugin(outputPath = DEFAULT_OUTPUT, pluginRoot = PLUGIN_ROOT
   }
   const zipEntries = [
     ...[...dirs].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, isDir: true })),
-    ...runtimeFiles.map((file) => ({
-      name: `${PLUGIN_FOLDER}/${file.rel}`,
-      isDir: false,
-      data: readFileSync(file.full),
-    })),
+    ...runtimeFiles.map((file) => {
+      const raw = readFileSync(file.full);
+      const data = file.rel === "manifest.json" ? renderManifestForTarget(raw, target) : raw;
+      return {
+        name: `${PLUGIN_FOLDER}/${file.rel}`,
+        isDir: false,
+        data,
+      };
+    }),
   ];
   const zipBuf = buildZipBuffer(zipEntries);
-  writeFileSync(outputPath, zipBuf);
-  return verifyZip(outputPath);
+  writeFileSync(dest, zipBuf);
+  return verifyZip(dest, { target });
 }
 
 const isCli = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 if (isCli) {
   const verifyOnly = process.argv.includes("--verify");
-  const outArgIndex = process.argv.indexOf("--out");
-  const outputPath = outArgIndex >= 0 && process.argv[outArgIndex + 1] ? resolve(process.argv[outArgIndex + 1]) : DEFAULT_OUTPUT;
-  const report = verifyOnly ? verifyZip(outputPath) : packPlugin(outputPath);
+  const targetIdx = process.argv.indexOf("--target");
+  const target = targetIdx >= 0 && process.argv[targetIdx + 1] ? process.argv[targetIdx + 1] : "all";
+  const outIdx = process.argv.indexOf("--out");
+  const outputPath = outIdx >= 0 && process.argv[outIdx + 1] ? resolve(process.argv[outIdx + 1]) : defaultOutputForTarget(target);
+  const report = verifyOnly ? verifyZip(outputPath, { target }) : packPlugin(outputPath, PLUGIN_ROOT, { target });
   console.log(
-    `[pack-ulanzi] OK v${report.version} | ${report.fileCount} files (${report.totalEntries} entries) | ${(report.sizeBytes / 1024).toFixed(1)} KB | ${report.actionCount} actions -> ${report.zipPath}`,
+    `[pack-ulanzi:${report.target}] OK v${report.version} | OS=${report.platforms.join("+")} | ${report.fileCount} files (${report.totalEntries} entries) | ${(report.sizeBytes / 1024).toFixed(1)} KB | ${report.actionCount} actions -> ${report.zipPath}`,
   );
 }

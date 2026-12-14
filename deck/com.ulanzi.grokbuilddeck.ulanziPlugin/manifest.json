@@ -370,6 +370,9 @@
   "ApplicationsToMonitor": {
     "windows": [
       "Cursor.exe"
+    ],
+    "mac": [
+      "com.todesktop.230313mzl4w4u92"
     ]
   },
   "OS": [

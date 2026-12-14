@@ -5,6 +5,9 @@
   "scripts": {
     "test": "node --test plugin/discover.test.mjs plugin/focus.test.mjs plugin/windows.test.mjs",
     "pack": "node scripts/pack-ulanzi.mjs",
+    "pack:win": "node scripts/pack-ulanzi.mjs --target win",
+    "pack:mac": "node scripts/pack-ulanzi.mjs --target mac",
+    "pack:both": "node scripts/pack-ulanzi.mjs --target win && node scripts/pack-ulanzi.mjs --target mac",
     "verify:pack": "node scripts/pack-ulanzi.mjs --verify"
   },
   "dependencies": {

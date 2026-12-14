@@ -100,12 +100,19 @@ test("manifest 兼容 D200X 与 D200H，且跨平台打包产物通过结构自�
 
   const tmp = mkdtempSync(join(tmpdir(), "ccdeck-pack-"));
   try {
-    const out = join(tmp, "com.ulanzi.grokbuilddeck.ulanziPlugin.zip");
-    const report = packPlugin(out, pluginRoot);
-    assert.ok(report.fileCount > 20);
-    assert.ok(report.sizeBytes < 1024 * 1024);
-    const verified = verifyZip(out);
-    assert.equal(verified.version, manifest.Version);
+    const allOut = join(tmp, "com.ulanzi.grokbuilddeck.ulanziPlugin.zip");
+    const winOut = join(tmp, "com.ulanzi.grokbuilddeck.ulanziPlugin-win.zip");
+    const macOut = join(tmp, "com.ulanzi.grokbuilddeck.ulanziPlugin-mac.zip");
+    const reportAll = packPlugin(allOut, pluginRoot, { target: "all" });
+    const reportWin = packPlugin(winOut, pluginRoot, { target: "win" });
+    const reportMac = packPlugin(macOut, pluginRoot, { target: "mac" });
+    assert.ok(reportAll.fileCount > 20);
+    assert.ok(reportAll.sizeBytes < 1024 * 1024);
+    assert.deepEqual(reportWin.platforms, ["windows"]);
+    assert.deepEqual(reportMac.platforms, ["mac"]);
+    assert.equal(verifyZip(allOut, { target: "all" }).version, manifest.Version);
+    assert.equal(verifyZip(winOut, { target: "win" }).version, manifest.Version);
+    assert.equal(verifyZip(macOut, { target: "mac" }).version, manifest.Version);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
