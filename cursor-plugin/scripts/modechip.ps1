@@ -150,5 +150,5 @@ while ($true) {
     $script:watchHwnd = [IntPtr]::Zero
     $script:nextScan = [datetime]::UtcNow.AddSeconds(10)
   }
-  Start-Sleep -Milliseconds 2000
+  Start-Sleep -Milliseconds 1000
 }
