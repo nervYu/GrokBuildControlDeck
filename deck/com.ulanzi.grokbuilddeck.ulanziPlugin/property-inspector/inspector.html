@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Grok Build Deck</title>
@@ -12,8 +12,8 @@
   </style>
 </head>
 <body>
-  <div class="row"><span id="dot" class="dot"></span><span id="phrase">未连接</span></div>
-  <button id="open" type="button">打开安装页</button>
+  <div class="row"><span id="dot" class="dot"></span><span id="phrase"></span></div>
+  <button id="open" type="button"></button>
   <script>
     const params = new URLSearchParams(location.search);
     const port = params.get("port") || "3906";
@@ -21,19 +21,38 @@
     const uuid = params.get("uuid") || "";
     const actionid = params.get("actionid") || "";
     const key = params.get("key") || "";
-    const language = params.get("language") || "";
-    const english = language.toLowerCase().startsWith("en");
+    const language = params.get("language") || params.get("lang") || "";
+    const chinese = language
+      ? language.toLowerCase().startsWith("zh")
+      : (navigator.language || "").toLowerCase().startsWith("zh");
+    document.documentElement.lang = chinese ? "zh-CN" : "en";
     const phrase = document.getElementById("phrase");
     const dot = document.getElementById("dot");
     const open = document.getElementById("open");
-    const local = english
-      ? { "": "Not connected", ok: "Connected", "no-cursor": "Cursor is not open", "no-plugin": "Plugin is not on", "no-bridge": "MCP is not on", unreachable: "Port did not answer", open: "Open install page" }
-      : { "": "未连接", ok: "已接上", "no-cursor": "Grok Build 未启动", "no-plugin": "插件没开", "no-bridge": "MCP 没开", unreachable: "端口没接上", open: "打开安装页" };
+    const local = chinese
+      ? {
+          "": "未连接",
+          ok: "已连接",
+          "no-cursor": "Grok Build 未启动",
+          "no-plugin": "Grok Build 侧插件未安装",
+          "no-bridge": "Grok Build MCP 未启动",
+          unreachable: "桥接端口无响应",
+          open: "打开安装页",
+        }
+      : {
+          "": "Not connected",
+          ok: "Connected",
+          "no-cursor": "Grok Build is not open",
+          "no-plugin": "Grok Build plugin not installed",
+          "no-bridge": "Grok Build MCP is not on",
+          unreachable: "Bridge port did not answer",
+          open: "Open install page",
+        };
 
     function show(link, text, label) {
       phrase.textContent = language ? (local[link] || local[""]) : (text || local[link] || local[""]);
       dot.className = link === "ok" ? "dot ok" : "dot";
-      if (!language && label) open.textContent = label;
+      open.textContent = language ? local.open : (label || local.open);
     }
 
     show("", "", local.open);
@@ -46,13 +65,13 @@
     }
     socket.addEventListener("open", () => {
       send("connected", { code: 0 });
-      send("sendToPlugin", { payload: { ask: "status" } });
+      send("sendToPlugin", { payload: { ask: "status", language } });
     });
     socket.addEventListener("message", (event) => {
       let data;
       try { data = JSON.parse(event.data); } catch { return; }
       if (!data || (typeof data.code !== "undefined" && data.cmdType !== "REQUEST")) return;
-      if (data.cmd === "add" || data.cmd === "setactive") send("sendToPlugin", { payload: { ask: "status" } });
+      if (data.cmd === "add" || data.cmd === "setactive") send("sendToPlugin", { payload: { ask: "status", language } });
       if (data.cmd !== "sendToPropertyInspector" || !data.payload) return;
       show(data.payload.link || "", data.payload.phrase, data.payload.openLabel);
     });

@@ -300,6 +300,7 @@ export function verifyZip(zipPath, { target = "all" } = {}) {
   if (target !== "mac") mustExist.push("plugin/helper.ps1");
 
   const helpHtml = files.get("help.html")?.toString("utf8") || "";
+  const appJs = files.get("plugin/app.js")?.toString("utf8") || "";
   const releaseTag = `release/${manifest.Version}`;
   for (const [label, text] of [
     ["manifest.Description", manifest.Description],
@@ -309,9 +310,19 @@ export function verifyZip(zipPath, { target = "all" } = {}) {
     ["zh_CN.Description", zh.Description],
     ["zh_CN.Detail", zh.Detail],
     ["help.html", helpHtml],
+    ["plugin/app.js", appJs],
   ]) {
     if (String(text || "").includes("release/") && !String(text || "").includes(releaseTag)) {
       throw new Error(`${label} 的 release 版本与 manifest.Version (${manifest.Version}) 不一致`);
+    }
+  }
+  for (const [label, doc] of [
+    ["manifest.json", manifest],
+    ["en.json", en],
+    ["zh_CN.json", zh],
+  ]) {
+    if (String(doc.Description || "").length >= String(doc.Detail || "").length) {
+      throw new Error(`${label} 的 Description(简述) 与 Detail(概述) 长度异常，请检查是否填反`);
     }
   }
 

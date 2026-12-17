@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -9,12 +9,15 @@ import {
   FAULTS,
   buildStateItem,
   classifyLink,
+  detectPluginInstalled,
   dialLayer,
+  faultKeyLabel,
   holdLink,
   installLabel,
   isActiveEvent,
   shouldStayActive,
   statusPhrase,
+  uiText,
 } from "./console.mjs";
 import { stepLane } from "./focus.mjs";
 import { packPlugin, verifyZip } from "../scripts/pack-ulanzi.mjs";
@@ -34,17 +37,57 @@ test("连接状态能分开没开、没装、桥没起来和端口失败", () =>
   assert.equal(holdLink("no-cursor", true), false);
   assert.equal(holdLink("no-bridge", false), false);
   assert.equal(statusPhrase("no-cursor", "zh_CN"), "Grok Build 未启动");
-  assert.equal(statusPhrase("no-plugin", "zh_CN"), "插件没开");
-  assert.equal(statusPhrase("no-bridge", "zh_CN"), "MCP 没开");
-  assert.equal(statusPhrase("unreachable", "zh_CN"), "端口没接上");
-  assert.equal(statusPhrase("ok", "zh_CN"), "已接上");
+  assert.equal(statusPhrase("no-plugin", "zh_CN"), "Grok Build 侧插件未安装");
+  assert.equal(statusPhrase("no-bridge", "zh_CN"), "Grok Build MCP 未启动");
+  assert.equal(statusPhrase("unreachable", "zh_CN"), "桥接端口无响应");
+  assert.equal(statusPhrase("ok", "zh_CN"), "已连接");
   assert.equal(statusPhrase("", "zh_CN"), "未连接");
-  assert.equal(statusPhrase("no-cursor", "en"), "Cursor is not open");
-  assert.equal(statusPhrase("no-plugin", "en"), "Plugin is not on");
-  assert.equal(statusPhrase("no-bridge", "en"), "MCP is not on");
-  assert.equal(statusPhrase("unreachable", "en"), "Port did not answer");
+  assert.equal(statusPhrase("no-cursor", "en"), "Grok Build is not open");
+  assert.equal(statusPhrase("no-plugin", "en"), "Grok Build plugin not installed");
+  assert.equal(statusPhrase("no-bridge", "en"), "Grok Build MCP is not on");
+  assert.equal(statusPhrase("unreachable", "en"), "Bridge port did not answer");
+  assert.equal(statusPhrase("no-cursor", "ja"), "Grok Build is not open");
+  assert.equal(faultKeyLabel("no-cursor", "en"), "Grok Build off");
+  assert.equal(faultKeyLabel("no-plugin", "en"), "No IDE plugin");
+  assert.equal(faultKeyLabel("no-plugin", "zh_CN"), "IDE 插件未装");
+  assert.equal(uiText("chat", "en"), "Chat");
+  assert.equal(uiText("model", "en"), "Model");
+  assert.equal(uiText("terminal", "en"), "Terminal");
+  assert.equal(uiText("scroll", "en"), "Scroll");
+  assert.equal(uiText("untitled", "en"), "Untitled");
+  assert.equal(uiText("onlyOneWindow", "en"), "Only one window");
+  assert.equal(uiText("onlyOneWindow", "zh_CN"), "只有一个窗口");
   assert.equal(installLabel("en"), "Open install page");
   assert.equal(installLabel("zh_CN"), "打开安装页");
+});
+
+test("detectPluginInstalled 兼容默认目录、改名目录与全局 mcp.json", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "ccdeck-home-"));
+  try {
+    assert.equal(detectPluginInstalled(tmp), false);
+
+    const altDir = join(tmp, ".cursor", "plugins", "local", "grok-build-deck");
+    mkdirSync(altDir, { recursive: true });
+    writeFileSync(join(altDir, "mcp.json"), JSON.stringify({ mcpServers: { "ccdeck-bridge": { command: "node" } } }));
+    assert.equal(detectPluginInstalled(tmp), true);
+
+    rmSync(altDir, { recursive: true, force: true });
+    assert.equal(detectPluginInstalled(tmp), false);
+
+    writeFileSync(join(tmp, ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { "ccdeck-bridge": { args: ["scripts/bridge.mjs"] } } }));
+    assert.equal(detectPluginInstalled(tmp), true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("inspector.html 与 help.html 英文模式无残留中文或 Cursor 字样", () => {
+  const inspector = readFileSync(join(pluginRoot, "property-inspector", "inspector.html"), "utf8");
+  const help = readFileSync(join(pluginRoot, "help.html"), "utf8");
+  assert.equal(inspector.includes("Cursor is not open"), false);
+  assert.ok(inspector.includes("Grok Build is not open"));
+  assert.ok(inspector.includes("open.textContent = language ? local.open"));
+  assert.ok(help.includes("Install and enable the companion plugin in Grok Build"));
 });
 
 test("按住旋转切窗口，普通旋转只改车道", () => {

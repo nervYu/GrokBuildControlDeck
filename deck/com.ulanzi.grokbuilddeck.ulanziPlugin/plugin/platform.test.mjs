@@ -135,6 +135,10 @@ test("instanceHome 在 macOS 与 Windows 上各自落到稳定共享路径", () 
     "/Users/alice/Library/Caches/ccdeck",
   );
   assert.equal(
+    instanceHome({}, "darwin", "/Users/fallback"),
+    "/Users/fallback/Library/Caches/ccdeck",
+  );
+  assert.equal(
     instanceHome({ LOCALAPPDATA: "C:\\Users\\alice\\AppData\\Local" }, "win32"),
     "C:\\Users\\alice\\AppData\\Local/ccdeck".replace(/\//g, process.platform === "win32" ? "\\" : "/"),
   );
@@ -142,4 +146,21 @@ test("instanceHome 在 macOS 与 Windows 上各自落到稳定共享路径", () 
     instanceHome({ CCDECK_INSTANCE_DIR: "/custom/dir", HOME: "/Users/alice" }, "darwin"),
     "/custom/dir",
   );
+});
+
+test("macOS 适配器在 GUI 最小 PATH 找不到 lsof 时自动回退到 /usr/sbin/lsof", async () => {
+  const seen = [];
+  const adapter = createDarwinAdapter({
+    execFileFn(cmd, _args, _opts, cb) {
+      seen.push(cmd);
+      if (cmd === "lsof") return cb(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
+      if (cmd === "/usr/sbin/lsof") {
+        return cb(null, "COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME\nnode 700 alice 10u IPv4 0x1 0t0 TCP 127.0.0.1:50001 (LISTEN)\n");
+      }
+      return cb(new Error("unexpected"));
+    },
+  });
+  const listeners = listenersFromNetstat(await adapter.netstat());
+  assert.deepEqual(listeners, [{ port: 50001, pid: 700 }]);
+  assert.deepEqual(seen, ["lsof", "/usr/sbin/lsof"]);
 });

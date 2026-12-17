@@ -22,7 +22,9 @@ import {
   buildFeedbackPayload,
   buildStateItem,
   classifyLink,
+  detectPluginInstalled,
   dialLayer,
+  faultKeyLabel,
   holdDirection,
   holdLink,
   installLabel,
@@ -31,6 +33,7 @@ import {
   normalizeAssetPath,
   shouldStayActive,
   statusPhrase,
+  uiText,
 } from "./console.mjs";
 import {
   DialPressTracker,
@@ -229,15 +232,15 @@ function applySnapshot(body) {
   schedulePaint();
 }
 
-async function openOnFocus(file, width, height, top) {
+async function openOnFocus(file, width, height, top, param) {
   const area = await focusWorkArea();
   if (!area) {
-    $UD.openView(file, width, height);
+    $UD.openView(file, width, height, undefined, undefined, param);
     return;
   }
   const x = Math.round(area.left + (area.right - area.left - width) / 2);
   const y = top ? Math.round(area.top + 36) : Math.round(area.top + (area.bottom - area.top - height) / 2);
-  $UD.openView(file, width, height, x, y);
+  $UD.openView(file, width, height, x, y, param);
 }
 
 function notify(text) {
@@ -248,13 +251,28 @@ function notify(text) {
   $UD.toast(text);
 }
 
-const INSTALL_URL = "https://gitee.com/nervyu/controlDeck";
+const INSTALL_URL = "https://gitee.com/nervyu/controlDeck/tree/release/0.2.3";
+let inspectorLanguage = "";
+
+function activeLanguage() {
+  return inspectorLanguage || $UD.language || "en";
+}
+
+function setInspectorLanguage(next) {
+  const normalized = String(next || "").trim();
+  if (!normalized || normalized === inspectorLanguage) return;
+  inspectorLanguage = normalized;
+  painted.clear();
+  schedulePaint(0);
+  pushStatusAll();
+}
 
 function pushStatus(context) {
+  const lang = activeLanguage();
   $UD.sendToPropertyInspector({
     link,
-    phrase: statusPhrase(link, $UD.language),
-    openLabel: installLabel($UD.language),
+    phrase: statusPhrase(link, lang),
+    openLabel: installLabel(lang),
   }, context);
 }
 
@@ -371,8 +389,7 @@ async function refreshState(fresh = false) {
 }
 
 function isPluginInstalled() {
-  const home = process.env.USERPROFILE || process.env.HOME || "";
-  return existsSync(join(home, ".cursor", "plugins", "local", "ccdeck", "mcp.json"));
+  return detectPluginInstalled();
 }
 
 function clearDiscoverTimer() {
@@ -507,10 +524,11 @@ async function sendKey(command) {
 function refuse(message) {
   const fault = FAULTS[link];
   if (fault) {
-    notify(fault.phrase);
+    const lang = activeLanguage();
+    notify(statusPhrase(link, lang));
     if ((link === "no-bridge" || link === "no-plugin") && !helpShown) {
       helpShown = true;
-      void openOnFocus("help.html", 480, 420);
+      void openOnFocus("help.html", 480, 420, false, { language: lang });
     }
     return;
   }
@@ -545,7 +563,7 @@ async function switchWindow(message, direction = "next") {
   if (now - lastSwitch < 400) return;
   const windows = Array.isArray(snapshot.windows) ? snapshot.windows : [];
   if (windows.length < 2) {
-    if (link === "ok") notify("只有一个窗口");
+    if (link === "ok") notify(uiText("onlyOneWindow", activeLanguage()));
     else refuse(message);
     return;
   }
@@ -713,9 +731,10 @@ function countFace(count) {
 }
 
 function computeVisual(id) {
+  const lang = activeLanguage();
   const fault = FAULTS[link];
   if (fault) {
-    return { icon: fault.icon, text: fault.phrase, gif: Boolean(fault.gif) };
+    return { icon: fault.icon, text: faultKeyLabel(link, lang), gif: Boolean(fault.gif) };
   }
   const name = actionName(id);
   const lane = laneNumber(id);
@@ -723,13 +742,13 @@ function computeVisual(id) {
     const session = laneSession(lane);
     if (!session) return { icon: "./resources/empty.png", text: "", gif: false };
     const face = sessionFace(session);
-    return { icon: face.path, text: freshThought(session) || clip(session.title || "未命名"), gif: face.gif };
+    return { icon: face.path, text: freshThought(session) || clip(session.title || uiText("untitled", lang)), gif: face.gif };
   }
   if (name === "chatdial") {
-    return { icon: "./resources/idle.png", text: clip(currentSession()?.title || "") || "对话", gif: false };
+    return { icon: "./resources/idle.png", text: clip(currentSession()?.title || "") || uiText("chat", lang), gif: false };
   }
   if (name === "modeldial") {
-    return { icon: "./resources/model.png", text: clip(snapshot.model || "") || "模型", gif: false };
+    return { icon: "./resources/model.png", text: clip(snapshot.model || "") || uiText("model", lang), gif: false };
   }
   if (name === "model") {
     return { icon: "./resources/model.png", text: clip(snapshot.model || ""), gif: false };
@@ -737,7 +756,7 @@ function computeVisual(id) {
   if (name === "scrolldial") {
     return {
       icon: snapshot.panel === "terminal" ? "./resources/terminal.png" : "./resources/idle.png",
-      text: snapshot.panel === "terminal" ? "终端" : "滚动",
+      text: snapshot.panel === "terminal" ? uiText("terminal", lang) : uiText("scroll", lang),
       gif: false,
     };
   }
@@ -1154,6 +1173,9 @@ $UD.onSendToPlugin((message) => {
   if (message?.context) {
     inspectors.add(message.context);
     syncActivity();
+  }
+  if (message?.payload?.language) {
+    setInspectorLanguage(message.payload.language);
   }
   if (message?.payload?.open === "install") {
     $UD.openUrl(INSTALL_URL);

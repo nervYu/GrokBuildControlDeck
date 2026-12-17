@@ -161,13 +161,27 @@ function buildActivatePidScript(pid) {
   ].join("\n");
 }
 
+const FALLBACK_BINS = {
+  ps: "/bin/ps",
+  lsof: "/usr/sbin/lsof",
+  osascript: "/usr/bin/osascript",
+};
+
 export function createDarwinAdapter({ execFileFn = execFile } = {}) {
-  function run(cmd, args, timeout = 3000) {
+  function execOnce(cmd, args, timeout) {
     return new Promise((resolve) => {
       execFileFn(cmd, args, { timeout, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
         resolve(error ? null : String(stdout || ""));
       });
     });
+  }
+
+  async function run(cmd, args, timeout = 3000) {
+    const first = await execOnce(cmd, args, timeout);
+    if (first != null) return first;
+    const fallback = FALLBACK_BINS[cmd];
+    if (!fallback) return null;
+    return execOnce(fallback, args, timeout);
   }
 
   async function listProcesses() {

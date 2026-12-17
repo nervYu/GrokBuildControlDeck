@@ -1,19 +1,50 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Grok Build Deck 说明</title>
+  <title>Grok Build Deck</title>
   <style>
-    body { margin: 24px; font: 16px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif; color: #1c1c1c; background: #f6f6f4; }
-    h1 { font-size: 22px; margin: 0 0 12px; }
+    body { margin: 24px; font: 15px/1.6 "Segoe UI", "Microsoft YaHei", sans-serif; color: #1c1c1c; background: #f6f6f4; }
+    h1 { font-size: 21px; margin: 0 0 12px; }
     p { margin: 0 0 10px; }
   </style>
 </head>
 <body>
-  <h1>还要在 Grok Build 里启用插件</h1>
-  <p>Ulanzi Deck（支持 D200X 与 D200H）上的 Grok Build Deck 只负责按键。会话状态来自 Grok Build 里的 Grok Build Deck 插件。</p>
-  <p>把插件说明里的那一句贴到 Grok Build 对话框。Grok Build 会打开 Git 上的 release/0.2.3，按那一页的说明装好，然后打开要控制的窗口。按键会显示这个窗口最近的五个会话。</p>
-  <p>同时开着多个 Grok Build 时，每个窗口各走各的端口。用「换窗口」，或在 D200X 上按住对话旋钮再转，可以换到另一扇；D200H 可直接使用「切换模型」按键切换模型。</p>
-  <p>支持 Windows 与 macOS 双平台自动适配（macOS 请在系统设置 → 隐私与安全性 → 辅助功能中允许 Ulanzi Studio）。窗口没有被激活时，按键不会把快捷键发给当前最前面的无关程序。</p>
+  <h1 id="title"></h1>
+  <p id="p1"></p>
+  <p id="p2"></p>
+  <p id="p3"></p>
+  <p id="p4"></p>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const language = params.get("language") || params.get("lang") || "";
+    const chinese = language
+      ? language.toLowerCase().startsWith("zh")
+      : (navigator.language || "").toLowerCase().startsWith("zh");
+    document.documentElement.lang = chinese ? "zh-CN" : "en";
+    const copy = chinese
+      ? {
+          docTitle: "Grok Build Deck 说明",
+          title: "还要在 Grok Build 里安装并启用伴生插件",
+          p1: "Ulanzi Deck（支持 D200X 与 D200H）上的 Grok Build Deck 只负责硬件按键与旋钮。会话状态来自 Grok Build 里的 Grok Build Deck 伴生插件。",
+          p2: "把插件概述里的那一句话贴到 Grok Build 对话框发送。Grok Build 会打开 Git 上的 release/0.2.3，按那一页的说明装好，然后打开要控制的窗口。按键会显示这个窗口最近的五个会话。",
+          p3: "同时开着多个 Grok Build 窗口时，每个窗口各走各的端口。用「换窗口」，或在 D200X 上按住对话旋钮再转，可以切到另一扇；D200H 可直接使用「切换模型」按键切换模型。",
+          p4: "支持 Windows 与 macOS 双平台自动适配（macOS 请在系统设置 → 隐私与安全性 → 辅助功能中允许 Ulanzi Studio）。窗口没有被激活时，按键不会把快捷键发给当前最前面的无关程序。",
+        }
+      : {
+          docTitle: "Grok Build Deck Guide",
+          title: "Install and enable the companion plugin in Grok Build",
+          p1: "Grok Build Deck in Ulanzi Studio (D200X and D200H) controls your hardware keys and dials. Live session states come from the companion Grok Build Deck plugin installed inside Grok Build.",
+          p2: "Paste the one-line setup prompt from Details into Grok Build's chat and send it. Grok Build opens release/0.2.3 on Git and installs the companion plugin, then open the Grok Build window you want to control.",
+          p3: "When multiple Grok Build windows are open, each window uses its own local bridge port. Press Switch Window (or press and rotate the Chat dial on D200X) to cycle windows; D200H users can use the Switch Model key.",
+          p4: "Works on both Windows and macOS (on macOS, allow Ulanzi Studio in System Settings -> Privacy & Security -> Accessibility). Keys only send shortcuts when the target Grok Build window is active.",
+        };
+    document.title = copy.docTitle;
+    document.getElementById("title").textContent = copy.title;
+    document.getElementById("p1").textContent = copy.p1;
+    document.getElementById("p2").textContent = copy.p2;
+    document.getElementById("p3").textContent = copy.p3;
+    document.getElementById("p4").textContent = copy.p4;
+  </script>
 </body>
 </html>

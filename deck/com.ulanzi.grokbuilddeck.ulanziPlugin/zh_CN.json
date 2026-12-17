@@ -1,7 +1,7 @@
 {
   "Name": "Grok Build Deck",
-  "Description": "开始使用\n1. 在 Ulanzi Studio 里，把会话键、模式键、切换模型键、换窗口键（以及 D200X 上的旋钮）拖到 D200X 或 D200H 上。\n2. 复制下面这一句，贴到 Grok Build 的对话框里发送。Grok Build 会到 Git 上打开对应的 release，按那一页的说明把插件装好：\n请打开 https://gitee.com/nervyu/controlDeck 的 release/0.2.3，阅读该分支上的说明，并按其安装并启用 Grok Build Deck。\n3. 打开要控制的 Grok Build 窗口。同时开着多个窗口时，按键跟随最前面的那一个，用「换窗口」切到下一个。\n\n功能\n• 同时兼容 Ulanzi D200X 与 D200H（D200H 无物理旋钮，可直接使用「切换模型」按键）。\n• 五个会话键：显示当前窗口最近的会话。思考、工作、完成和出错时，图标会跟着变。\n• 模式键：与窗口上的 Agent、Ask、Plan、Debug、Multitask 保持一致，按下后才切换。\n• 换窗口：开着多个窗口时显示当前是第几个，按下后切到下一个。\n• 接受、拒绝、新对话、语音、执行、终端、切换模型：这些按键只把快捷键发给当前这一个 Grok Build 窗口。\n• D200X 三个旋钮：分别用来切换对话、切换模型和滚动页面。\n\n支持 Windows 与 macOS 双平台自动适配（macOS 需在系统设置中为 Ulanzi Studio 开启辅助功能权限）。",
-  "Detail": "支持 Ulanzi D200X 与 D200H。把说明里的那一句贴到 Grok Build 对话框，Grok Build 会到 Git 的 release/0.2.3 按说明安装。",
+  "Description": "支持 Ulanzi D200X 与 D200H 的 Grok Build 硬件控制插件，支持会话状态同步、模式/模型/窗口切换与旋钮操控（详见概述中的一句话安装指令）。",
+  "Detail": "开始使用\n1. 在 Ulanzi Studio 里，把会话键、模式键、切换模型键、换窗口键（以及 D200X 上的旋钮）拖到 D200X 或 D200H 上。\n2. 复制下面这一句，贴到 Grok Build 的对话框里发送。Grok Build 会到 Git 上打开对应的 release，按那一页的说明把伴生插件装好：\n请打开 https://gitee.com/nervyu/controlDeck 的 release/0.2.3，阅读该分支上的说明，并按其安装并启用 Grok Build Deck。\n3. 打开要控制的 Grok Build 窗口。同时开着多个窗口时，按键跟随最前面的那一个，用「换窗口」切到下一个。\n\n功能\n• 同时兼容 Ulanzi D200X 与 D200H（D200H 无物理旋钮，可直接使用「切换模型」按键）。\n• 五个会话键：显示当前窗口最近的会话。思考、工作、完成和出错时，图标会跟着变。\n• 模式键：与窗口上的 Agent、Ask、Plan、Debug、Multitask 保持一致，按下后才切换。\n• 换窗口：开着多个窗口时显示当前是第几个，按下后切到下一个。\n• 接受、拒绝、新对话、语音、执行、终端、切换模型：这些按键只把快捷键发给当前这一个 Grok Build 窗口。\n• D200X 三个旋钮：分别用来切换对话、切换模型和滚动页面。\n\n支持 Windows 与 macOS 双平台自动适配（macOS 需在系统设置中为 Ulanzi Studio 开启辅助功能权限）。",
   "Actions": [
     { "Name": "任务 1" },
     { "Name": "任务 2" },

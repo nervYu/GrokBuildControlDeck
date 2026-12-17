@@ -1,14 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const STALE_MS = 5000;
 export const SERVICE = "ccdeck-bridge";
 
-export function instanceHome(env = process.env, platform = process.platform) {
+export function instanceHome(env = process.env, platform = process.platform, fallbackHome = homedir()) {
   if (env.CCDECK_INSTANCE_DIR) return env.CCDECK_INSTANCE_DIR;
-  if (platform === "darwin" && env.HOME) {
-    return join(env.HOME, "Library", "Caches", "ccdeck");
+  if (platform === "darwin") {
+    const home = env.HOME || fallbackHome || "";
+    if (home) return join(home, "Library", "Caches", "ccdeck");
   }
   return join(env.LOCALAPPDATA || env.TEMP || tmpdir() || ".", "ccdeck");
 }
