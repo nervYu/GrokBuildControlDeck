@@ -52,7 +52,7 @@ function handleMcp(message) {
       result: {
         protocolVersion: message.params?.protocolVersion ?? "2024-11-05",
         capabilities: { tools: {} },
-        serverInfo: { name: SERVICE, version: "0.2.2" },
+        serverInfo: { name: SERVICE, version: "0.2.3" },
       },
     });
     return;
@@ -240,7 +240,7 @@ function onRequest(req, res) {
           const mode = normalizeChip(event.composer_mode);
           if (mode) chipMode = mode;
         }
-        if (event.model && !chipModel) chipModel = String(event.model);
+        if (event.model) chipModel = String(event.model);
         publish();
         send(res, 200, { ok: true });
         return;

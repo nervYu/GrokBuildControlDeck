@@ -399,6 +399,62 @@ export default class UlanziApi extends EventEmitter {
   }
 
   /**
+   * Set the active state for an action instance (Protocol V3.1.0).
+   * @param {string} context
+   * @param {number} state
+   */
+  setState(context, state) {
+    const { uuid, key, actionid } = this.decodeContext(context);
+    this.send(Events.SETSTATE, {
+      param: { uuid, key, actionid, state },
+    });
+  }
+
+  /**
+   * Set runtime images for an action instance (Protocol V3.1.0).
+   * @param {string} context
+   * @param {object} options
+   */
+  setImage(context, options) {
+    const { uuid, key, actionid } = this.decodeContext(context);
+    this.send(Events.SETIMAGE, {
+      param: { uuid, key, actionid, ...(options || {}) },
+    });
+  }
+
+  /**
+   * Set the title for an action instance (Protocol V3.1.0).
+   * @param {string} context
+   * @param {string} text
+   */
+  setTitle(context, text) {
+    const { uuid, key, actionid } = this.decodeContext(context);
+    this.send(Events.SETTITLE, {
+      param: { uuid, key, actionid, text: String(text || "") },
+    });
+  }
+
+  /**
+   * Set a built-in encoder feedback layout (Protocol V3.1.0).
+   * @param {string} context
+   * @param {string} layout
+   */
+  setFeedbackLayout(context, layout) {
+    const { uuid, key, actionid } = this.decodeContext(context);
+    this.send(Events.SETFEEDBACKLAYOUT, { uuid, key, actionid, layout });
+  }
+
+  /**
+   * Update elements in the current encoder feedback layout (Protocol V3.1.0).
+   * @param {string} context
+   * @param {object} layout
+   */
+  setFeedback(context, layout) {
+    const { uuid, key, actionid } = this.decodeContext(context);
+    this.send(Events.SETFEEDBACK, { uuid, key, actionid, layout });
+  }
+
+  /**
    * 设置图标-使⽤配置⾥的图标列表编号，请对照manifest.json
    * @param {string} context 必传 |唯一id,每个message里面common库会自动拼接给出
    * @param {number} state 必传 | 图标列表编号，

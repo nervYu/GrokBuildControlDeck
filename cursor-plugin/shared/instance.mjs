@@ -5,8 +5,11 @@ import { join } from "node:path";
 export const STALE_MS = 5000;
 export const SERVICE = "ccdeck-bridge";
 
-export function instanceHome(env = process.env) {
+export function instanceHome(env = process.env, platform = process.platform) {
   if (env.CCDECK_INSTANCE_DIR) return env.CCDECK_INSTANCE_DIR;
+  if (platform === "darwin" && env.HOME) {
+    return join(env.HOME, "Library", "Caches", "ccdeck");
+  }
   return join(env.LOCALAPPDATA || env.TEMP || tmpdir() || ".", "ccdeck");
 }
 
@@ -51,7 +54,7 @@ export function nextCursorMiss(misses, processes, cursorPid) {
   return Number(misses) + 1;
 }
 
-const SHELLS = /^(powershell|pwsh|cmd|windowsterminal)(\.exe)?$/i;
+const SHELLS = /^(powershell|pwsh|cmd|windowsterminal|zsh|bash|sh|fish)(\.exe)?$/i;
 
 export function cursorDistance(pid, processes) {
   const byPid = new Map((processes || []).map((item) => [Number(item.pid), item]));

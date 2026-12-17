@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import WebSocket from "ws";
 import UlanziApi from "./plugin-common-node/index.js";
 import {
+  PLATFORM_KEYS,
   activateCursor,
   activateWindow,
   disposeWorker,
@@ -12,11 +13,13 @@ import {
   listCursorWindows,
   listProcesses,
   netstat,
+  scrollWindow,
 } from "./win.mjs";
 import { adoptWindows, describeWindows, mergeBridgeView, sameWindows } from "./windows.mjs";
-import { moveKeys, stepLane } from "./focus.mjs";
+import { moveKeys, resolveLane, stepLaneBy } from "./focus.mjs";
 import {
   FAULTS,
+  buildFeedbackPayload,
   buildStateItem,
   classifyLink,
   dialLayer,
@@ -24,9 +27,18 @@ import {
   holdLink,
   installLabel,
   isActiveEvent,
+  isEncoderAction,
+  normalizeAssetPath,
   shouldStayActive,
   statusPhrase,
 } from "./console.mjs";
+import {
+  DialPressTracker,
+  DialQueue,
+  isHoldRotation,
+  normalizeRotation,
+  rotationDelta,
+} from "./dial.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sharedDir = [
@@ -57,18 +69,18 @@ const activeContexts = new Set();
 const inspectors = new Set();
 
 const HOTKEYS = {
-  [`${PLUGIN}.accept`]: "Ctrl+Enter",
-  [`${PLUGIN}.reject`]: "Ctrl+Shift+Backspace",
-  [`${PLUGIN}.newchat`]: "Ctrl+N",
-  [`${PLUGIN}.voice`]: "Ctrl+Shift+Space",
-  [`${PLUGIN}.build`]: "Ctrl+Enter",
-  [`${PLUGIN}.terminal`]: "Ctrl+`",
-  [`${PLUGIN}.palette`]: "Ctrl+Shift+P",
-  [`${PLUGIN}.mode`]: "Shift+Tab",
-  [`${PLUGIN}.undo`]: "Ctrl+Z",
-  [`${PLUGIN}.save`]: "Ctrl+S",
-  [`${PLUGIN}.find`]: "Ctrl+F",
-  [`${PLUGIN}.comment`]: "Ctrl+/",
+  [`${PLUGIN}.accept`]: PLATFORM_KEYS.accept,
+  [`${PLUGIN}.reject`]: PLATFORM_KEYS.reject,
+  [`${PLUGIN}.newchat`]: PLATFORM_KEYS.newchat,
+  [`${PLUGIN}.voice`]: PLATFORM_KEYS.voice,
+  [`${PLUGIN}.build`]: PLATFORM_KEYS.build,
+  [`${PLUGIN}.terminal`]: PLATFORM_KEYS.terminal,
+  [`${PLUGIN}.palette`]: PLATFORM_KEYS.palette,
+  [`${PLUGIN}.mode`]: PLATFORM_KEYS.mode,
+  [`${PLUGIN}.undo`]: PLATFORM_KEYS.undo,
+  [`${PLUGIN}.save`]: PLATFORM_KEYS.save,
+  [`${PLUGIN}.find`]: PLATFORM_KEYS.find,
+  [`${PLUGIN}.comment`]: PLATFORM_KEYS.comment,
 };
 
 const MODE_ICON = {
@@ -134,12 +146,15 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function sendKeys(message, keys) {
+async function sendKeys(message, keys, spacingMs = 100) {
   for (let step = 0; step < keys.length; step += 1) {
     sendHotkey(message, keys[step]);
-    if (step + 1 < keys.length) await wait(120);
+    if (step + 1 < keys.length) await wait(spacingMs);
   }
 }
+
+const dialPresses = new DialPressTracker();
+const dialQueue = new DialQueue({ delayMs: 55, maxAgeMs: 800, coalesceLimit: 12 });
 
 let engineActive = false;
 let link = "";
@@ -515,13 +530,13 @@ async function activateTarget() {
   return activateCursor(cursorPid);
 }
 
-async function deliver(message, keys) {
+async function deliver(message, keys, spacingMs = 100) {
   const activated = await activateTarget();
   if (!activated) {
     $UD.showAlert(message?.context);
     return false;
   }
-  await sendKeys(message, keys.filter(Boolean));
+  await sendKeys(message, keys.filter(Boolean), spacingMs);
   return true;
 }
 
@@ -564,19 +579,31 @@ async function focusLane(message, lane) {
     $UD.showAlert(message?.context);
     return;
   }
-  const keys = moveKeys(laneMemory, lane, snapshot.panel === "terminal");
+  const keys = moveKeys(laneMemory, lane, snapshot.panel === "terminal", PLATFORM_KEYS);
   if (!(await deliver(message, keys))) return;
   laneMemory = lane;
+}
+
+async function togglePanel(message) {
+  if (!ready(message)) return false;
+  const nextPanel = snapshot.panel === "terminal" ? "chat" : "terminal";
+  if (!(await sendKey({ action: "panel", panel: nextPanel }))) {
+    $UD.showAlert(message?.context);
+    return false;
+  }
+  return deliver(message, [HOTKEYS[`${PLUGIN}.terminal`]]);
 }
 
 async function onPress(message) {
   markContext(message, true);
   const id = actionId(message);
+  const name = actionName(id);
+  // Encoder gestures use dialdown/dialup/dialrotate, never the keypad run alias.
+  if (isEncoderAction(name)) return;
   const stamp = `${message?.key || ""}:${id}`;
   const now = Date.now();
   if (now - (lastSent.get(stamp) || 0) < 250) return;
   lastSent.set(stamp, now);
-  const name = actionName(id);
   if (name === "switchwin") {
     await switchWindow(message, "next");
     return;
@@ -588,16 +615,11 @@ async function onPress(message) {
     return;
   }
   if (name === "model") {
-    await turnModel(message);
+    await turnModelSteps(message, 1);
     return;
   }
   if (name === "terminal") {
-    const nextPanel = snapshot.panel === "terminal" ? "chat" : "terminal";
-    if (!(await sendKey({ action: "panel", panel: nextPanel }))) {
-      $UD.showAlert(message?.context);
-      return;
-    }
-    if (!(await deliver(message, [HOTKEYS[id]]))) return;
+    if (!(await togglePanel(message))) return;
     flash(message, ACTION_FACE.terminal);
     return;
   }
@@ -704,15 +726,18 @@ function computeVisual(id) {
     return { icon: face.path, text: freshThought(session) || clip(session.title || "未命名"), gif: face.gif };
   }
   if (name === "chatdial") {
-    return { icon: "./resources/idle.png", text: clip(currentSession()?.title || ""), gif: false };
+    return { icon: "./resources/idle.png", text: clip(currentSession()?.title || "") || "对话", gif: false };
   }
-  if (name === "modeldial" || name === "model") {
+  if (name === "modeldial") {
+    return { icon: "./resources/model.png", text: clip(snapshot.model || "") || "模型", gif: false };
+  }
+  if (name === "model") {
     return { icon: "./resources/model.png", text: clip(snapshot.model || ""), gif: false };
   }
   if (name === "scrolldial") {
     return {
       icon: snapshot.panel === "terminal" ? "./resources/terminal.png" : "./resources/idle.png",
-      text: snapshot.panel === "terminal" ? "终端" : "聊天",
+      text: snapshot.panel === "terminal" ? "终端" : "滚动",
       gif: false,
     };
   }
@@ -748,7 +773,13 @@ function flushPaint() {
     const signature = `${visual.gif ? "gif" : "png"}\n${visual.icon}\n${visual.text}`;
     if (painted.get(context) === signature) continue;
     painted.set(context, signature);
-    batch.push(buildStateItem($UD.decodeContext(context), visual.icon, visual.text, visual.gif));
+    const encoder = isEncoderAction(actionName(id));
+    if (encoder) {
+      $UD.setFeedback(context, buildFeedbackPayload(visual.icon, visual.text));
+      batch.push(buildStateItem($UD.decodeContext(context), normalizeAssetPath(visual.icon), visual.text, false));
+    } else {
+      batch.push(buildStateItem($UD.decodeContext(context), visual.icon, visual.text, visual.gif));
+    }
   }
   if (batch.length) $UD.setStateBatch(batch);
 }
@@ -768,66 +799,153 @@ async function leaveTerminal(message) {
 
 async function homeLane(message) {
   if (!ready(message)) return;
+  const rows = shownSessions();
+  const current = resolveLane(laneMemory, rows, snapshot.currentId);
   const session = laneSession(1);
   if (session && !(await sendKey({ action: "focus", sessionId: session.id }))) {
     $UD.showAlert(message?.context);
     return;
   }
-  const keys = moveKeys(laneMemory, 1, snapshot.panel === "terminal");
-  if (!(await deliver(message, keys))) return;
+  const keys = moveKeys(current, 1, snapshot.panel === "terminal", PLATFORM_KEYS);
+  if (!(await deliver(message, keys, 60))) return;
   laneMemory = 1;
 }
 
-async function turnChat(message, direction) {
+async function turnChatDelta(message, delta) {
   if (!ready(message)) return;
-  const next = stepLane(laneMemory, direction);
-  const lane = next == null ? 1 : next;
-  const session = laneSession(lane);
+  const rows = shownSessions();
+  const maxLane = Math.max(1, Math.min(5, rows.length));
+  const current = resolveLane(laneMemory, rows, snapshot.currentId);
+  const target = stepLaneBy(current, delta, maxLane);
+  if (target === current && laneMemory === target) return;
+  const session = laneSession(target);
   if (session && !(await sendKey({ action: "focus", sessionId: session.id }))) {
     $UD.showAlert(message?.context);
     return;
   }
-  const keys = next == null ? moveKeys(null, 1, snapshot.panel === "terminal") : moveKeys(laneMemory, next, snapshot.panel === "terminal");
-  if (!(await deliver(message, keys))) return;
-  laneMemory = lane;
+  const keys = moveKeys(current, target, snapshot.panel === "terminal", PLATFORM_KEYS);
+  if (!(await deliver(message, keys, 60))) return;
+  laneMemory = target;
 }
 
-async function turnModel(message) {
+async function turnModelSteps(message, steps = 1) {
   if (!ready(message)) return;
+  const count = Math.max(1, Math.min(5, Math.abs(Math.trunc(Number(steps) || 1))));
   const keys = [];
-  if (snapshot.panel === "terminal") keys.push("Ctrl+`");
-  keys.push("Ctrl+Y", "Ctrl+Shift+/");
+  if (snapshot.panel === "terminal") keys.push(PLATFORM_KEYS.terminal);
+  keys.push(PLATFORM_KEYS.focusChat);
+  for (let i = 0; i < count; i += 1) keys.push(PLATFORM_KEYS.modelCycle);
   if (!(await leaveTerminal(message))) return;
-  if (!(await deliver(message, keys))) return;
-  await wait(400);
+  if (!(await deliver(message, keys, 120))) return;
+  await wait(450);
   await refreshState();
 }
 
-async function turnScroll(message, direction) {
+async function turnScrollDelta(message, delta) {
   if (!ready(message)) return;
-  const keys = [];
-  if (snapshot.panel === "terminal") keys.push("Ctrl+`");
-  keys.push("Ctrl+Y", direction === "left" ? "PageUp" : "PageDown");
-  if (!(await leaveTerminal(message))) return;
-  await deliver(message, keys);
-}
-
-function rotateDirection(message) {
-  const rotation = String(message?.rotateEvent || "").replace(/[—–]/g, "-");
-  if (rotation === "left" || rotation === "right" || rotation === "hold-left" || rotation === "hold-right") return rotation;
-  return "";
-}
-
-async function turn(message, direction) {
-  markContext(message, true);
-  const name = actionName(actionId(message));
-  if (dialLayer(name, direction) === "window") {
-    await switchWindow(message, holdDirection(direction));
+  const isUp = delta < 0;
+  const steps = Math.max(1, Math.min(18, Math.abs(Math.trunc(Number(delta) || 1))));
+  const windows = Array.isArray(snapshot.windows) ? snapshot.windows : [];
+  const active = windows.find((item) => item.active) || windows[0];
+  const wheeled = await scrollWindow({
+    hwnd: active?.hwnd || "",
+    pid: cursorPid,
+    delta: (isUp ? 1 : -1) * steps * 120,
+  });
+  if (wheeled) return;
+  const key = isUp ? PLATFORM_KEYS.scrollUp : PLATFORM_KEYS.scrollDown;
+  const burst = Array(Math.min(steps, 6)).fill(key);
+  if (PLATFORM_KEYS.scrollNeedsFocus) {
+    await deliver(message, burst, 50);
     return;
   }
-  if (dialLayer(name, direction) === "lane") await turnChat(message, direction);
-  else if (dialLayer(name, direction) === "model") await turnModel(message);
-  else if (dialLayer(name, direction) === "scroll") await turnScroll(message, direction);
+  await sendKeys(message, burst, 40);
+}
+
+function enqueueDialTurn(message, direction) {
+  markContext(message, true);
+  const ctx = message?.context || "";
+  const name = actionName(actionId(message));
+  if (isHoldRotation(direction)) dialPresses.markRotated(ctx);
+  const layer = dialLayer(name, direction);
+  if (layer === "window") {
+    dialQueue.barrier();
+    dialQueue.enqueue({
+      key: `${ctx}:window:${direction}`,
+      context: ctx,
+      delta: 0,
+      immediate: true,
+      execute: () => switchWindow(message, holdDirection(direction)),
+    });
+    return;
+  }
+  if (layer === "lane") {
+    dialQueue.enqueue({
+      key: `${ctx}:lane`,
+      context: ctx,
+      delta: rotationDelta(direction, 1),
+      coalesceLimit: 4,
+      execute: (delta) => turnChatDelta(message, delta),
+    });
+    return;
+  }
+  if (layer === "model") {
+    dialQueue.enqueue({
+      key: `${ctx}:model`,
+      context: ctx,
+      delta: 1,
+      coalesceLimit: 5,
+      execute: (delta) => turnModelSteps(message, delta),
+    });
+    return;
+  }
+  if (layer === "scroll") {
+    dialQueue.enqueue({
+      key: `${ctx}:scroll`,
+      context: ctx,
+      delta: rotationDelta(direction, 3),
+      coalesceLimit: 18,
+      execute: (delta) => turnScrollDelta(message, delta),
+    });
+  }
+}
+
+function handleDialRelease(message) {
+  const ctx = message?.context || "";
+  const pressed = dialPresses.up(ctx);
+  if (!pressed) return;
+  markContext(message, true);
+  const name = actionName(actionId(message));
+  dialQueue.barrier();
+  if (name === "chatdial") {
+    dialQueue.enqueue({
+      key: `${ctx}:press`,
+      context: ctx,
+      delta: 0,
+      immediate: true,
+      execute: () => homeLane(message),
+    });
+    return;
+  }
+  if (name === "modeldial") {
+    dialQueue.enqueue({
+      key: `${ctx}:press`,
+      context: ctx,
+      delta: 0,
+      immediate: true,
+      execute: () => turnModelSteps(message, 1),
+    });
+    return;
+  }
+  if (name === "scrolldial") {
+    dialQueue.enqueue({
+      key: `${ctx}:press`,
+      context: ctx,
+      delta: 0,
+      immediate: true,
+      execute: () => togglePanel(message),
+    });
+  }
 }
 
 let following = false;
@@ -988,6 +1106,8 @@ function enterDormant() {
   }
   stopInstancesWatcher();
   closeLive();
+  dialPresses.clearAll();
+  dialQueue.clear();
   port = 0;
   bridgeName = "";
   link = "";
@@ -1016,6 +1136,8 @@ function markContext(message, active) {
   } else {
     activeContexts.delete(message.context);
     painted.delete(message.context);
+    dialPresses.clear(message.context);
+    dialQueue.cancelContext(message.context);
     syncActivity();
   }
 }
@@ -1045,11 +1167,14 @@ $UD.onRun(onPress);
 $UD.onKeyDown(onPress);
 $UD.onDialDown((message) => {
   markContext(message, true);
-  if (actionName(actionId(message)) === "chatdial") void homeLane(message);
+  dialPresses.down(message?.context, { message });
+});
+$UD.onDialUp((message) => {
+  handleDialRelease(message);
 });
 $UD.onDialRotate((message) => {
-  const direction = rotateDirection(message);
-  if (direction) void turn(message, direction);
+  const direction = normalizeRotation(message?.rotateEvent);
+  if (direction) enqueueDialTurn(message, direction);
 });
 $UD.onClear((message) => {
   const items = Array.isArray(message?.param) ? message.param : [message];
@@ -1059,6 +1184,8 @@ $UD.onClear((message) => {
       activeContexts.delete(item.context);
       inspectors.delete(item.context);
       painted.delete(item.context);
+      dialPresses.clear(item.context);
+      dialQueue.cancelContext(item.context);
     }
   }
   syncActivity();

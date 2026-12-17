@@ -1,9 +1,10 @@
 {
   "name": "ccdeck-ulanzi",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test plugin/discover.test.mjs plugin/focus.test.mjs plugin/windows.test.mjs",
+    "test": "node --test plugin/discover.test.mjs plugin/focus.test.mjs plugin/windows.test.mjs plugin/dial.test.mjs plugin/platform.test.mjs",
     "pack": "node scripts/pack-ulanzi.mjs",
     "pack:win": "node scripts/pack-ulanzi.mjs --target win",
     "pack:mac": "node scripts/pack-ulanzi.mjs --target mac",

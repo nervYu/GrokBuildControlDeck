@@ -10,6 +10,16 @@ export function holdLink(nextLink, socketOpen) {
   return Boolean(socketOpen) && (nextLink === "no-plugin" || nextLink === "no-bridge" || nextLink === "unreachable");
 }
 
+const ENCODER_ACTIONS = new Set(["chatdial", "modeldial", "scrolldial"]);
+
+export function isEncoderAction(actionName) {
+  return ENCODER_ACTIONS.has(String(actionName || ""));
+}
+
+export function normalizeAssetPath(icon) {
+  return String(icon || "").replace(/^\.\//, "");
+}
+
 export function dialLayer(actionName, rotation) {
   if (actionName === "chatdial" && (rotation === "hold-left" || rotation === "hold-right")) return "window";
   if (actionName === "chatdial") return "lane";
@@ -36,9 +46,16 @@ export function buildStateItem({ uuid, key, actionid }, icon, text, gif = false)
   const textData = text || "";
   const showtext = Boolean(textData);
   if (gif) {
-    return { uuid, key, actionid, type: 4, gifpath: icon, textData, showtext };
+    return { uuid, key, actionid, type: 4, gifpath: icon, textData, textdata: textData, showtext };
   }
-  return { uuid, key, actionid, type: 2, path: icon, textData, showtext };
+  return { uuid, key, actionid, type: 2, path: icon, textData, textdata: textData, showtext };
+}
+
+export function buildFeedbackPayload(icon, text) {
+  return {
+    icon: { value: normalizeAssetPath(icon) },
+    title: { text: String(text || "") },
+  };
 }
 
 // Static PNG fault icons prevent 12+ simultaneous looping GIF decoders from freezing Ulanzi Studio

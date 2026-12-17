@@ -290,17 +290,55 @@ export function verifyZip(zipPath, { target = "all" } = {}) {
     "resources/fault-port.png",
     "resources/thinking.gif",
     "resources/working.gif",
+    "plugin/dial.mjs",
+    "plugin/platform/index.mjs",
+    "plugin/platform/keys.mjs",
+    "plugin/platform/win32.mjs",
+    "plugin/platform/darwin.mjs",
     "node_modules/ws/package.json",
   ];
   if (target !== "mac") mustExist.push("plugin/helper.ps1");
 
+  const helpHtml = files.get("help.html")?.toString("utf8") || "";
+  const releaseTag = `release/${manifest.Version}`;
+  for (const [label, text] of [
+    ["manifest.Description", manifest.Description],
+    ["manifest.Detail", manifest.Detail],
+    ["en.Description", en.Description],
+    ["en.Detail", en.Detail],
+    ["zh_CN.Description", zh.Description],
+    ["zh_CN.Detail", zh.Detail],
+    ["help.html", helpHtml],
+  ]) {
+    if (String(text || "").includes("release/") && !String(text || "").includes(releaseTag)) {
+      throw new Error(`${label} 的 release 版本与 manifest.Version (${manifest.Version}) 不一致`);
+    }
+  }
+
   for (const action of manifest.Actions) {
     if (!action.UUID.startsWith(`${manifest.UUID}.`)) throw new Error(`Action UUID 前缀错误: ${action.UUID}`);
     mustExist.push(action.Icon, action.PropertyInspectorPath);
-    for (const state of action.States || []) mustExist.push(state.Image);
-    const isKeypad = Array.isArray(action.Controllers) && action.Controllers.includes("Keypad");
+    if (!Array.isArray(action.States) || action.States.length < 1 || action.States.length > 2) {
+      throw new Error(`Action States 必须为 1~2 项 (V3.1.0): ${action.UUID}`);
+    }
+    for (const state of action.States) {
+      if (!String(state?.Name || "").trim()) throw new Error(`Action State 缺少 Name (V3.1.0): ${action.UUID}`);
+      mustExist.push(state.Image);
+    }
+    const controllers = Array.isArray(action.Controllers) ? action.Controllers : ["Keypad"];
+    const isKeypad = controllers.includes("Keypad");
+    const isEncoder = controllers.includes("Encoder");
     if (isKeypad && Array.isArray(action.Devices) && action.Devices.length === 1 && action.Devices[0] === "D200X") {
       throw new Error(`Keypad Action 仍锁死仅 D200X，无法兼容 D200H: ${action.UUID}`);
+    }
+    if (isEncoder) {
+      if (!action.Encoder || typeof action.Encoder !== "object" || !String(action.Encoder.layout || "").trim()) {
+        throw new Error(`Encoder Action 缺少 Encoder.layout (V3.1.0): ${action.UUID}`);
+      }
+      if (!action.Encoder.layout.startsWith("$")) mustExist.push(action.Encoder.layout);
+      if (Array.isArray(action.Devices) && action.Devices.length === 1 && action.Devices[0] === "D200X") {
+        throw new Error(`Encoder Action 锁死仅 D200X 会触发宿主机拖拽兼容缺陷，请省略 Devices 或包含 D200: ${action.UUID}`);
+      }
     }
   }
 

@@ -89,12 +89,17 @@ test("manifest 兼容 D200X 与 D200H，且跨平台打包产物通过结构自�
   const en = JSON.parse(readFileSync(join(pluginRoot, "en.json"), "utf8"));
   const zh = JSON.parse(readFileSync(join(pluginRoot, "zh_CN.json"), "utf8"));
   assert.equal(manifest.UUID, "com.ulanzi.ulanzistudio.ccdeck");
+  assert.equal(manifest.Version, "0.2.3");
   assert.equal(en.Actions.length, manifest.Actions.length);
   assert.equal(zh.Actions.length, manifest.Actions.length);
   assert.ok(manifest.Actions.some((a) => a.UUID === "com.ulanzi.ulanzistudio.ccdeck.model"));
   for (const action of manifest.Actions) {
     if (action.Controllers.includes("Keypad")) {
       assert.equal(action.Devices, undefined, `Keypad Action 不应硬编码仅限单机型: ${action.UUID}`);
+    }
+    if (action.Controllers.includes("Encoder")) {
+      assert.equal(action.Encoder?.layout, "$UA1", `Encoder Action 必须声明 $UA1 布局: ${action.UUID}`);
+      assert.equal(action.Devices, undefined, `Encoder Action 不应仅写 ["D200X"] 触发拖拽兼容缺陷: ${action.UUID}`);
     }
   }
 

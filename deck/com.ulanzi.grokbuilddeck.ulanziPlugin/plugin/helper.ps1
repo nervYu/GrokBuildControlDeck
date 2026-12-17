@@ -43,6 +43,9 @@ public static class CcdeckDeckHelper {
   }
 
   [StructLayout(LayoutKind.Sequential)]
+  public struct POINT { public int X; public int Y; }
+
+  [StructLayout(LayoutKind.Sequential)]
   public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 
   [StructLayout(LayoutKind.Sequential)]
@@ -59,6 +62,11 @@ public static class CcdeckDeckHelper {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
   [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT pt);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT pt);
+  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, int dwData, UIntPtr dwExtraInfo);
 
   [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
   [DllImport("kernel32.dll", SetLastError = true)] public static extern bool CloseHandle(IntPtr handle);
@@ -192,6 +200,37 @@ public static class CcdeckDeckHelper {
     if (found == IntPtr.Zero) return false;
     return ActivateHwnd(found.ToInt64());
   }
+
+  public static bool ScrollWindowAtCursor(long rawHwnd, uint targetPid, int wheelDelta) {
+    if (wheelDelta == 0) return false;
+    IntPtr handle = rawHwnd > 0 ? new IntPtr(rawHwnd) : IntPtr.Zero;
+    uint wantPid = targetPid;
+    if (handle != IntPtr.Zero && wantPid == 0) {
+      GetWindowThreadProcessId(handle, out wantPid);
+    }
+    POINT pt;
+    if (!GetCursorPos(out pt)) return false;
+    IntPtr under = WindowFromPoint(pt);
+    if (under == IntPtr.Zero) return false;
+    IntPtr root = GetAncestor(under, 2);
+    if (root == IntPtr.Zero) root = under;
+    uint underPid = 0;
+    GetWindowThreadProcessId(root, out underPid);
+    bool match = false;
+    if (handle != IntPtr.Zero && root == handle) match = true;
+    else if (wantPid != 0 && underPid == wantPid) match = true;
+    if (!match) return false;
+    if (handle != IntPtr.Zero) {
+      RECT rect;
+      if (GetWindowRect(handle, out rect)) {
+        if (pt.X < rect.Left || pt.X > rect.Right || pt.Y < rect.Top || pt.Y > rect.Bottom) {
+          if (wantPid == 0 || underPid != wantPid) return false;
+        }
+      }
+    }
+    mouse_event(0x0800, 0, 0, wheelDelta, UIntPtr.Zero);
+    return true;
+  }
 }
 "@
 
@@ -233,6 +272,13 @@ while ($true) {
       "activatePid" {
         $ok = [CcdeckDeckHelper]::ActivatePid([uint32]$req.pid)
         Write-Reply @{ id = $id; ok = $ok }
+      }
+      "wheel" {
+        $hwndVal = if ($req.hwnd) { [int64]$req.hwnd } else { [int64]0 }
+        $pidVal = if ($req.pid) { [uint32]$req.pid } else { [uint32]0 }
+        $deltaVal = if ($req.delta) { [int]$req.delta } else { 0 }
+        $used = [CcdeckDeckHelper]::ScrollWindowAtCursor($hwndVal, $pidVal, $deltaVal)
+        Write-Reply @{ id = $id; ok = $true; used = $used }
       }
       "windows" {
         $rows = [CcdeckDeckHelper]::ListCursorWindows()
